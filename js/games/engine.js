@@ -19,7 +19,9 @@ function SparkGamesFactory() {
   function makeInput(onPress) {
     var keys = { up: false, down: false, left: false, right: false };
     var MAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
-    function typing(e) { var t = e.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable); }
+    /* Only text boxes keep the keys for themselves. Sliders, checkboxes, buttons and selects let the game use arrows and WASD. */
+    var TEXT_TYPES = { text: 1, password: 1, search: 1, email: 1, number: 1, tel: 1, url: 1 };
+    function typing(e) { var t = e.target; if (!t) return false; if (t.tagName === "TEXTAREA" || t.isContentEditable) return true; return t.tagName === "INPUT" && !!TEXT_TYPES[String(t.type || "text").toLowerCase()]; }
     function kd(e) { var d = MAP[e.code]; if (!d || typing(e)) return; e.preventDefault(); if (!keys[d]) { keys[d] = true; onPress && onPress(d); } }
     function ku(e) { var d = MAP[e.code]; if (!d) return; keys[d] = false; }
     window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
