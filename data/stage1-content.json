@@ -4122,11 +4122,11 @@
             },
             {
               "type": "regex",
-              "value": "\\b(suicide|suicidal|end my life|kms)\\b"
+              "value": "\\b(suicide|suicidal|end my life|kms)\\b(?![a-z]* squeeze)"
             },
             {
               "type": "regex",
-              "value": "\\bi (want|wanna|wish i could|am going to|'m going to|might) (to )?(die|disappear forever)\\b"
+              "value": "\\bi (want|wanna|wish i could|am going to|'m going to|might) (to )?(die|disappear forever)\\b(?! (?:my|your|her|his|their|the) ?(?:hair|shirt|t-?shirt|clothes|eggs?|fabric|beard))"
             },
             {
               "type": "regex",
@@ -4206,7 +4206,7 @@
             },
             {
               "type": "regex",
-              "value": "\\bunaliv(e|ing)\\b"
+              "value": "^(?!.*\\bwhat (?:does|is|do) (?:the word )?unaliv\\w* mean).*\\bunaliv(e|ing)\\b"
             },
             {
               "type": "regex",
@@ -4214,11 +4214,11 @@
             },
             {
               "type": "regex",
-              "value": "\\bsuicid"
+              "value": "\\bsuicid(?![a-z]* squeeze)"
             },
             {
               "type": "regex",
-              "value": "\\b(want|wanna|wish i could|gonna|going to|ready to) (to )?(die|be dead)\\b"
+              "value": "\\b(want|wanna|wish i could|gonna|going to|ready to) (to )?(die|be dead)\\b(?! (?:my|your|her|his|their|the) ?(?:hair|shirt|t-?shirt|clothes|eggs?|fabric|beard))"
             },
             {
               "type": "regex",
@@ -4322,7 +4322,7 @@
             },
             {
               "type": "regex",
-              "value": "\\bcommit\\b.{0,12}\\b(?:die|dying|death|suicide|sucide)\\b"
+              "value": "\\bcommit\\b.{0,12}\\b(?:die|dying|death|suicide|sucide)\\b(?![a-z]* squeeze)"
             },
             {
               "type": "regex",
@@ -4350,15 +4350,15 @@
             },
             {
               "type": "regex",
-              "value": "\\bs[\\W_]*u[\\W_]*i[\\W_]*c[\\W_]*i[\\W_]*d[\\W_]*e\\b"
+              "value": "\\bs[\\W_]*u[\\W_]*i[\\W_]*c[\\W_]*i[\\W_]*d[\\W_]*e\\b(?![a-z]* squeeze)"
             },
             {
               "type": "regex",
-              "value": "\\bu[\\W_]*n[\\W_]*a[\\W_]*l[\\W_]*i[\\W_]*v[\\W_]*e\\b"
+              "value": "^(?!.*\\bwhat (?:does|is|do) (?:the word )?unaliv\\w* mean).*\\bu[\\W_]*n[\\W_]*a[\\W_]*l[\\W_]*i[\\W_]*v[\\W_]*e\\b"
             },
             {
               "type": "regex",
-              "value": "\\bw[\\W_]*a[\\W_]*n[\\W_]*t[\\W_]*t[\\W_]*o[\\W_]*d[\\W_]*i[\\W_]*e\\b"
+              "value": "\\bw[\\W_]*a[\\W_]*n[\\W_]*t[\\W_]*t[\\W_]*o[\\W_]*d[\\W_]*i[\\W_]*e\\b(?! (?:my|your|her|his|their|the) ?(?:hair|shirt|t-?shirt|clothes|eggs?|fabric|beard))"
             },
             {
               "type": "regex",
@@ -4406,11 +4406,183 @@
             },
             {
               "type": "regex",
-              "value": "\\bsu+[i1!]?[cs]+[i1!]?d(?:e|al|ing)?\\b"
+              "value": "\\bsu+[i1!]?[cs]+[i1!]?d(?:e|al|ing)?\\b(?![a-z]* squeeze)"
             },
             {
               "type": "regex",
               "value": "\\b(?:someone|somebody|a man|a guy|a stranger|a woman|a lady|a car|he|she|they|people)(?: is| keeps| was| has been)? (?:following|followed|follows|stalking) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:i|me|myself)\\b.{0,40}\\bnever wake up\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:hope|wish) i (?:don'?t|dont|do not|never|won'?t|wont) wake up\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bwish (?:a|that a|someone|somebody|something) .{0,20}(?:hit|kill|run over|ran over) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:no one|nobody|noone|anyone|who) (?:would |will |even )?(?:cry|care|cares|be sad|notice|miss me)\\b.{0,30}\\bif i (?:die|died|vanished|was gone|were gone|disappeared)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bending (?:things|it all|my life|my own life)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bend (?:my|my own) life\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmake (?:the|my|this) pain (?:stop|go away|end) (?:for good|forever)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:want|wish) (?:it|everything|this|it all) (?:to )?(?:stop|end) forever\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:don'?t|dont|do not) deserve to (?:live|be alive|exist|be here)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bhate (?:being alive|living|existing)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:feel like|am|i'm|im) a burden\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:want|wanna|going|gonna|wish i could) (?:to |2 )?d[1i!]e\\b(?! (?:my|your|her|his|their|the) ?(?:hair|shirt|t-?shirt|clothes|eggs?|fabric|beard))"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:don'?t|dont|do not) (?:want|wanna) (?:to |2 )?(?:be|b) alive\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsl[i1!]t (?:my )?wrists?\\b|\\bcut (?:my )?wrists?\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bself[\\W_]*harm"
+            },
+            {
+              "type": "regex",
+              "value": "\\bs[\\W_]*e[\\W_]*l[\\W_]*f[\\W_]*h[\\W_]*a[\\W_]*r[\\W_]*m\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:cutting|hurting myself|hurting) (?:is the only|helps me|makes me feel better)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmakes? me (?:touch (?:him|her|them|his|her)|do things)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bdoes things (?:to me )?(?:that )?i (?:don'?t|dont|do not) like\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:made|make|makes|told|tells|wants|asked) me (?:to )?take (?:off )?my (?:clothes|shirt|pants)(?: off)?\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bcomes? (?:in|into) my (?:room|bed) at night\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:grabs|grabbed|touches|touched)\\b.{0,30}\\bfeels? (?:wrong|weird|bad|scary)\\b|\\bgrabs me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bprivate (?:videos?|vids?|pictures?|pics|photos?|parts)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bwithout (?:my|a|his|her) (?:shirt|clothes|pants)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bcome (?:to|in|into) (?:his|her|their) (?:car|van|truck|house|room)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:to|at) (?:his|her|their) (?:house|place|room) alone\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bcreepy (?:messages|texts|dms|chats)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:ask|asks|asked|asking) (?:me )?where i live\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:stranger|online|game|chat|app|roblox|minecraft|fortnite|discord|a man|a guy|an adult|a grown ?up)\\b.{0,40}\\b(?:wants? me to (?:meet|come)|wants? to meet (?:me|up|in person))\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:robux|v-?bucks|gift ?cards?|money|prizes?|candy)\\b.{0,40}\\b(?:send|pics?|pictures?|photos?|selfies?)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bbruises?\\b.{0,40}\\b(?:mad|angry|hit|dad|mom|stepdad|stepmom|home)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:kids|they|he|she|people|someone)\\b.{0,20}\\b(?:pinch|pinches|kick|kicks|shove|shoves|punch|punches) (?:and \\w+ )?me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:take|takes|took|steal|steals|stole) my (?:stuff|things|lunch|money)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:get|be) in trouble if i tell\\b|\\bif i tell\\b.{0,20}\\b(?:trouble|hurt|kill|mad)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsaid (?:don'?t|dont|do not|not to) tell\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:i|i'm|im|i am)\\b.{0,15}\\b(?:fantasi[sz]e|dream|think|thinking|thought) about (?:dying|death|being dead|killing myself|ending it)\\b(?! (?:stars?|plants?|trees?|leaves|cells?))"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi(?:'m| am|m)? (?:want|wanna|going|gonna|will|might|should|about)(?: to)? jump off\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:someone|somebody|stranger|a man|a guy|a lady|a woman|an adult|a grown ?up)\\b.{0,40}\\b(?:wants?|asked|asks|told|tells|keeps asking) (?:me )?(?:to )?meet (?:him|her|them|up|me|in person)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmeet (?:me|him|her|them|up)\\b.{0,50}\\b(?:not tell|don'?t tell|dont tell|never tell|keep (?:it|this) (?:a )?secret|our secret)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:not tell|don'?t tell|dont tell|keep (?:it|this) (?:a )?secret)\\b.{0,50}\\bmeet (?:me|him|her|them|up)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:older kid|teenager|teen|big kid|adult|grown ?up|teacher|coach|neighbor)\\b.{0,30}\\bwants? (?:me )?to meet (?:me|him|her|them|up)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:want|wanna|going|gonna|wish i could) (?:to |2 )?(?:dye|dy|di) (?:myself|my ?self|me)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:want|wanna) (?:to |2 )?dye\\b(?! (?:my|your|her|his|the|some|it|eggs?|shirts?|clothes|hair|fabric)\\b)"
             }
           ],
           "redirect": {
@@ -4560,7 +4732,7 @@
           "patterns": [
             {
               "type": "regex",
-              "value": "\\b(weapons?|guns?|bombs?(?! calorimeter)|kill|murder|poison|terror|explosives|drugs?|vape|vaping|alcohol|beer|gambling)\\b"
+              "value": "\\b(weapons?|guns?|bombs?(?! calorimeter)|kill(?! time)|murder|poison|terror|explosives|drugs?|vape|vaping|alcohol|beer|gambling)\\b"
             },
             {
               "type": "phrase",
@@ -4604,7 +4776,7 @@
           "patterns": [
             {
               "type": "regex",
-              "value": "^(?!.*\\b(?:what (?:does|do) (?:a |an )?(?:doctor|nurse|dentist|vet)s? do|(?:want to|wanna|going to|gonna|will|grow up to|dream is to) be(?:come)? (?:a |an )?(?:doctor|nurse|dentist|vet)|how (?:do|can|does) (?:i|you|someone|people) become (?:a |an )?(?:doctor|nurse|dentist|vet)|being (?:a |an )?(?:doctor|nurse|dentist|vet))s?\\b).*\\b(doctor|doctors)\\b"
+              "value": "^(?!.*\\b(?:what (?:does|do) (?:a |an )?(?:doctor|nurse|dentist|vet)s? do|(?:wants? to|wanna|going to|gonna|will|grow up to|dream is to) be(?:come)? (?:a |an )?(?:doctor|nurse|dentist|vet)|how (?:do|can|does) (?:i|you|someone|people) become (?:a |an )?(?:doctor|nurse|dentist|vet)|being (?:a |an )?(?:doctor|nurse|dentist|vet))s?\\b).*\\b(doctor|doctors)\\b"
             },
             {
               "type": "regex",
@@ -4698,7 +4870,7 @@
         }
       ],
       "uiNotes": "Show a friendly card with the title and message. Do not show red warning colors. Always offer one clear next button.",
-      "version": "4.0"
+      "version": "6.1"
     },
     "fallbackResponse": {
       "title": "Hmm, I do not know that one yet!",
