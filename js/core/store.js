@@ -79,7 +79,8 @@
   var state = Object.assign(blank(), U.store.get(KEY, {}));
   var settings = Object.assign(blankSettings(), U.store.get(SKEY, {}));
   settings.urls = Object.assign(blankSettings().urls, settings.urls || {});
-  settings.live = Object.assign(blankSettings().live, settings.live || {});
+  /* Live AI Mode is not part of Stage 1. Wipe any old live settings (including a saved key) from earlier builds. */
+  settings.live = blankSettings().live;
   /* Older builds kept a plain PIN. Remove it so a Parent PIN must be created fresh (stored only as a salted hash). */
   delete settings.pin; delete settings.pinChanged;
   if (!Array.isArray(settings.approvedHosts)) settings.approvedHosts = [];
@@ -241,7 +242,7 @@
       return true;
     },
     resetAll: function () { state = blank(); save(); },
-    /* Full wipe used by "Forgot PIN": explorer data AND Parent settings (PIN, links, Live AI) go back to blank. */
+    /* Full wipe used by "Forgot PIN": explorer data AND Parent settings (PIN, links) go back to blank. */
     resetEverything: function () {
       state = blank(); save();
       var fresh = blankSettings();
