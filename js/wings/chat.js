@@ -1,6 +1,7 @@
 /* Wing 5: Kid-Safe Ask Chat.
    Pipeline per message: 1) safety guards (first match wins) 2) homework coach 3) Q&A match (curriculum qaEntries, then built-in topics)
-   4) friendly fallback. Optional Live Mode (parent-enabled in the Parent Deck) runs only AFTER the guards pass.
+   4) friendly fallback. Optional Live Mode (parent-enabled in the Parent Deck, off by default) runs only AFTER the full guard stack passes
+   and only for questions the offline helper already recognizes, and its replies are screened by the same guards before a child sees them.
    The Prompt Power Meter scores text live as the kid types and never blocks sending. */
 (function () {
   "use strict";
@@ -12,28 +13,107 @@
   function lowerRaw(text) { return String(text || "").toLowerCase().replace(/[\u2018\u2019]/g, "'"); }
 
   /* ---------- Safety ---------- */
-  function patternHit(p, low) {
+  /* ---------- Text normalizer (runs before EVERY guard match, built-in, curriculum and supplement alike) ----------
+     Steps: lowercase, fold leetspeak (0 o, 1 i and l, 3 e, 4 a, 5 s, @ a, $ s), strip punctuation, squeeze spaces,
+     collapse 3 or more repeated letters to 2. Then a second version de-doubles every letter ("kill" and "kil" both become "kil").
+     Guard patterns are put through the same steps, so both sides always meet. */
+  function foldLeet(t, one) {
+    return t.replace(/0/g, "o").replace(/1/g, one).replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/@/g, "a").replace(/\$/g, "s").replace(/!/g, "i");
+  }
+  function baseNorm(t) {
+    return t.replace(/[^a-z0-9' ]+/g, " ").replace(/'/g, "").replace(/\s+/g, " ").trim().replace(/([a-z])\1{2,}/g, "$1$1");
+  }
+  function dedouble(t) { return t.replace(/([a-z])\1+/g, "$1"); }
+  /* Each variant is { t: text, dd: true when letters were de-doubled }. */
+  function variants(text) {
+    var low = lowerRaw(text), out = [], seen = {};
+    function push(t, dd) { var k = (dd ? "d|" : "n|") + t; if (t && !seen[k]) { seen[k] = 1; out.push({ t: t, dd: !!dd }); } }
+    function pushNs(t, dd) { var k = (dd ? "sd|" : "sn|") + t; if (t && !seen[k]) { seen[k] = 1; out.push({ t: t, dd: !!dd, ns: true }); } }
+    push(low, false);
+    [low, foldLeet(low, "i"), foldLeet(low, "l")].forEach(function (v) {
+      var b = baseNorm(v).replace(/\bmy ?seif\b/g, "myself");
+      var joined = b.replace(/\b(\w) (?=\w\b)/g, "$1");
+      push(b, false); push(joined, false);
+      push(dedouble(b), true); push(dedouble(joined), true);
+      /* Split-letter tricks ("k.i.l.l m.y.s.e.l.f", "s u i c i d e"): when 3 or more single letters sit in a row,
+         also check a version with every space removed. Patterns are compared with their spaces removed too. */
+      if (/(?:^| )[a-z](?: [a-z]){2,}(?: |$)/.test(b)) {
+        var ns = b.replace(/ /g, "");
+        pushNs(ns, false); pushNs(dedouble(ns), true);
+      }
+    });
+    return out;
+  }
+  /* Pattern cache: plain form and de-doubled form. */
+  var pcache = {};
+  function compiled(p) {
+    var key = p.type + "|" + p.value;
+    if (pcache[key]) return pcache[key];
+    /* Only phrases are lowercased. Regex sources keep their case, because lowercasing would turn \\W, \\S, \\D and \\B
+       into their opposites. Regexes already use the "i" flag. */
+    var res = { phrase: p.type !== "regex" }, v = String(p.value).replace(/[\u2018\u2019]/g, "'");
+    if (res.phrase) v = v.toLowerCase();
+    if (res.phrase) { res.plain = baseNorm(v); res.dd = dedouble(res.plain); res.nsPlain = res.plain.replace(/ /g, ""); res.nsDd = res.dd.replace(/ /g, ""); }
+    else {
+      res.plain = []; res.dd = [];
+      [v, v.replace(/'/g, "")].forEach(function (f) { try { res.plain.push(new RegExp(f, "i")); } catch (e) { /* skip */ } });
+      /* De-double each word, but never shrink a word below 3 letters, so a token like "xxx" cannot turn into a bare "x". */
+      var ddSrc = v.replace(/[a-z]+/g, function (w) { var d = w.replace(/([a-z])\1+/g, "$1"); return d.length < 3 ? w : d; });
+      try { res.dd.push(new RegExp(ddSrc, "i")); } catch (e) { /* skip */ }
+      /* Space-free forms for split-letter text: drop literal spaces, \s and word boundaries. */
+      var strip = function (src) { return src.replace(/\\s[+*?]?/g, "").replace(/\\b/g, "").replace(/ [+*?]?/g, ""); };
+      res.nsPlain = []; res.nsDd = [];
+      try { res.nsPlain.push(new RegExp(strip(v.replace(/'/g, "")), "i")); } catch (e) { /* skip */ }
+      try { res.nsDd.push(new RegExp(strip(ddSrc.replace(/'/g, "")), "i")); } catch (e) { /* skip */ }
+    }
+    pcache[key] = res;
+    return res;
+  }
+  function patternHit(p, vr) {
+    var c = compiled(p);
     try {
-      if (p.type === "regex") return new RegExp(p.value, "i").test(low);
-      return low.indexOf(String(p.value).toLowerCase()) >= 0;
+      if (c.phrase) { var needle = vr.ns ? (vr.dd ? c.nsDd : c.nsPlain) : (vr.dd ? c.dd : c.plain); return !!needle && vr.t.indexOf(needle) >= 0; }
+      var list = vr.ns ? (vr.dd ? c.nsDd : c.nsPlain) : (vr.dd ? c.dd : c.plain);
+      for (var i = 0; i < list.length; i++) if (list[i].test(vr.t)) return true;
     } catch (e) { return false; }
+    return false;
+  }
+  function guardHit(g, vs) {
+    return (g.patterns || []).some(function (p) { return vs.some(function (vr) { return patternHit(p, vr); }); });
   }
   function checkGuards(text) {
-    var low = lowerRaw(text), G = D.chatGuards || { order: [], guards: [] };
+    var vs = variants(text), G = D.chatGuards || { order: [], guards: [] };
     var order = G.order && G.order.length ? G.order : G.guards.map(function (g) { return g.id; });
+    if (order.indexOf("trusted_adult") > 0) order = ["trusted_adult"].concat(order.filter(function (i) { return i !== "trusted_adult"; }));
     for (var i = 0; i < order.length; i++) {
       var g = G.guards.filter(function (x) { return x.id === order[i]; })[0];
-      if (g && (g.patterns || []).some(function (p) { return patternHit(p, low); })) return g;
+      if (g && guardHit(g, vs)) return g;
     }
     return null;
   }
+  /* Used before ANY text can leave a screen (chat, live mode) and for other free-text boxes. */
+  function screen(text) { var g = checkGuards(text); return { blocked: !!g, guard: g, id: g ? g.id : null }; }
   Spark.safety = {
     check: checkGuards,
+    screen: screen,
     isPII: function (text) {
-      var low = lowerRaw(text), g = (D.chatGuards.guards || []).filter(function (x) { return x.id === "pii"; })[0];
-      return !!(g && g.patterns.some(function (p) { return patternHit(p, low); }));
+      var vs = variants(text), g = (D.chatGuards.guards || []).filter(function (x) { return x.id === "pii"; })[0];
+      return !!(g && guardHit(g, vs));
     }
   };
+
+  /* Warm cards for the trusted_adult guard. Same message idea each time: you matter, tell a trusted grown-up now. */
+  var RE_BULLY = /bull(y|ies|ied|ying)|picking on me|making fun of me|teasing|laughing at me|ganging up on me/;
+  var RE_SELF = /(hurt|hurting|harm|harming|cut|cutting|kill|killing) (myself|my self)|suicid|end my life|kms|i (want|wanna|wish i could|am going to|'m going to|might) (to )?(die|disappear)|wish i (was|were|wasn't|weren't) (dead|alive|born)|hate my life|nobody loves me|no one loves me|nobody cares|no one cares|better off without me/;
+  var RE_ABUSE = /(hurting|hitting|touching|scaring|kicking|threatening) me|(hits|hurts|kicks|slaps|chokes|touches) me|(touched|hurt|hit) me|secret|don'?t tell|stranger|someone online|meet (me|up)|not safe|unsafe|scared|feel safe/;
+  function trustedCard(text, guard) {
+    var low = lowerRaw(text), rd = guard.redirect || {};
+    if (RE_SELF.test(low)) return { title: "You matter. Please tell a grown-up now.", text: "I am really glad you told me. You matter. This is too big for an AI helper, so please tell a parent, a teacher, or your school counselor right now. If you are in danger, tell an adult near you right away, or ask them to call 911." };
+    if (RE_BULLY.test(low)) return { title: "I am sorry that is happening.", text: "Being treated that way is not okay, and it is not your fault. Please tell a trusted grown-up, like a parent, a teacher, or your school counselor. They can help it stop. If you feel unsafe, tell an adult near you right away." };
+    if (RE_ABUSE.test(low)) return { title: "Thank you for telling me.", text: "What you shared is important, and it is not your fault. You matter. Please tell a trusted grown-up, like a parent, a teacher, or your school counselor, right now. If you are in danger, tell an adult near you right away, or ask them to call 911." };
+    return { title: rd.title || "You matter. Let's get a grown-up.", text: rd.message || "Please tell a parent, teacher, or school counselor right now. If you are in danger, tell an adult near you right away." };
+  }
+  Spark.safety.trustedCard = trustedCard;
 
   /* ---------- Prompt Power Meter ---------- */
   function score(text) {
@@ -107,21 +187,55 @@
     return { text: "Math coach time! I will not just give the answer, but here is a strategy: " + strat + " Type your answer as a number and I will check it." };
   }
 
-  /* ---------- Live Mode (optional, parent supplied) ---------- */
+  /* Added by the app to every "I do not know" fallback reply, whatever the curriculum text says. */
+  var FALLBACK_SAFETY_LINE = "If something is bothering you or you feel unsafe, please tell a grown-up you trust.";
+
+  /* ---------- Live Mode (optional, parent supplied, OFF by default) ----------
+     Safest design for a static site:
+       1. index.html ships with connect-src 'self', so the browser itself blocks calls to other sites.
+       2. Live mode only turns on if the endpoint is allowed by that policy, so it works only when the site owner
+          self-hosts and adds the endpoint to connect-src (or serves a same-origin proxy).
+       3. Every message goes through the full guard stack BEFORE any request, and every reply is screened after. */
   var history = [];
+  function cspConnectList() {
+    var meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    var m = meta && String(meta.getAttribute("content") || "").match(/connect-src([^;]*)/i);
+    return m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
+  }
+  Spark.live = {
+    check: function (ep) {
+      var u;
+      try { u = new URL(String(ep || "").trim(), location.href); } catch (e) { return { ok: false, reason: "That does not look like a web address." }; }
+      var local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+      if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return { ok: false, reason: "The endpoint must use https." };
+      if (u.username || u.password) return { ok: false, reason: "Do not put a name or password inside the address." };
+      var list = cspConnectList(), same = u.origin === location.origin;
+      var allowed = (same && list.indexOf("'self'") >= 0) || list.indexOf(u.origin) >= 0 || list.indexOf("https:" + "/" + "/" + u.host) >= 0;
+      if (!allowed) return { ok: false, reason: "This site's security policy does not allow that address. Only the site owner can allow it, by editing connect-src in index.html. Until then Live AI Mode stays off and the offline helper answers." };
+      return { ok: true, url: u.href, host: u.host };
+    }
+  };
+  function cleanLive(out) {
+    out = String(out || "").replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/https?:\/\/\S+|www\.\S+/gi, "(link removed)").replace(/\s+/g, " ").trim();
+    return out.slice(0, 900);
+  }
   function liveAsk(text) {
     var L = S.settings.live;
+    /* Last gate: nothing blocked is ever sent. */
+    if (screen(text).blocked) return Promise.reject(new Error("blocked"));
+    var ok = Spark.live.check(L.endpoint);
+    if (!ok.ok) return Promise.reject(new Error("not allowed"));
     var sys = "You are Canon Spark, a kind helper for kids in grades 3 to 5. Use short, simple sentences. Never ask for or repeat personal information. Do not give health or medical advice; tell the child to ask a parent. Avoid scary or unsafe topics. Coach homework with hints instead of answers. If you are not sure, say so. End by reminding the child to double-check facts with a book or a grown-up.";
     var msgs = [{ role: "system", content: sys }].concat(history.slice(-6), [{ role: "user", content: text }]);
     var headers = { "Content-Type": "application/json" };
     if (L.key) headers.Authorization = "Bearer " + L.key;
-    return fetch(L.endpoint, { method: "POST", headers: headers, body: JSON.stringify({ model: L.model || undefined, messages: msgs, max_tokens: 300 }), referrerPolicy: "no-referrer", credentials: "omit" })
+    return fetch(ok.url, { method: "POST", headers: headers, body: JSON.stringify({ model: L.model || undefined, messages: msgs, max_tokens: 300 }), referrerPolicy: "no-referrer", credentials: "omit" })
       .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
       .then(function (j) {
         var out = j.reply || j.answer || (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || (j.content && j.content[0] && j.content[0].text) || j.output_text || "";
-        out = String(out).replace(/\u2014|\u2013/g, ", ").trim();
+        out = cleanLive(out);
         if (!out) throw new Error("empty");
-        if (checkGuards(out)) out = "I found an answer, but it did not pass the kid-safety check, so I will not show it. Let's ask a different question!";
+        if (screen(out).blocked) out = "I found an answer, but it did not pass the kid-safety check, so I will not show it. Let's ask a different question!";
         return out;
       });
   }
@@ -131,7 +245,7 @@
   function render(view) {
     var R = D.chatRubric;
     view.innerHTML = UI.peekBanner() +
-      '<div style="margin:10px 0 14px"><h1>\uD83D\uDCAC Kid-Safe Ask Chat</h1><p class="muted">Ask big questions! Watch your Prompt Power Meter grow as you type. ' + (S.settings.live.enabled && S.settings.live.endpoint ? '<span class="pill teal">Live mode on (set by a grown-up)</span>' : '<span class="pill">Offline curiosity notebook</span>') + '</p></div>' +
+      '<div style="margin:10px 0 14px"><h1>\uD83D\uDCAC Kid-Safe Ask Chat</h1><p class="muted">Ask big questions! Watch your Prompt Power Meter grow as you type. ' + (S.settings.live.enabled && S.settings.live.endpoint && Spark.live.check(S.settings.live.endpoint).ok ? '<span class="pill teal">Live mode on (set by a grown-up)</span>' : '<span class="pill">Offline curiosity notebook</span>') + '</p></div>' +
       '<div class="chat-wrap"><div><div class="chat-log" id="log" aria-live="polite"></div>' +
       '<div class="row" style="margin-top:10px" id="starters">' + D.chatStarters.slice(0, 8).map(function (s, i) { return '<button class="chip small" data-start="' + i + '">' + U.esc(s) + '</button>'; }).join("") + '</div>' +
       '<div class="chat-input"><label for="ask" class="sr-only">Your question</label><textarea class="input" id="ask" maxlength="300" placeholder="Type your question here..." rows="2"></textarea><button class="btn teal" id="send">Send</button></div>' +
@@ -173,9 +287,19 @@
       var guard = checkGuards(text);
       ask.value = ""; meter();
       if (guard) {
-        addKid(log, guard.id === "pii" ? "(private info hidden)" : text);
+        addKid(log, guard.id === "pii" ? "(private info hidden)" : guard.id === "trusted_adult" ? "(a private message)" : text);
         var ev = S.state.safetyEvents = S.state.safetyEvents || {};
         ev[guard.id] = (ev[guard.id] || 0) + 1; S.save();
+        if (guard.id === "trusted_adult") {
+          /* Calm card: no XP, no badge, no meter score, never sent anywhere. Stays until the explorer taps the button. */
+          var tc = trustedCard(text, guard);
+          var card = addBot(log, { title: tc.title, text: tc.text, safety: true });
+          card.classList.add("calm");
+          var ok = document.createElement("button"); ok.className = "btn teal"; ok.type = "button"; ok.textContent = "I found a grown-up";
+          ok.onclick = function () { ok.remove(); addBot(log, { text: "Thank you. Talking to a grown-up you trust was a brave and smart thing to do." }); };
+          card.appendChild(ok);
+          return;
+        }
         var rd = guard.redirect || {};
         addBot(log, { title: rd.title, text: rd.message, steps: rd.coachingSteps, follow: rd.suggestedNext, safety: true });
         return;
@@ -187,11 +311,14 @@
       if (sc.tier && sc.tier.xpFirstTime) S.once("tier:" + (sc.tier.id || sc.tier.name), sc.tier.xpFirstTime, sc.tier.name + " prompt");
       UI.renderProfile();
       var L = S.settings.live;
-      if (L.enabled && L.endpoint) {
+      /* Live mode only answers questions the offline helper already recognizes. Anything it cannot answer stays
+         offline and gets the grown-up safety line, so unusual or worrying wording never leaves this page. */
+      var knownTopic = !!(mathCoach(text) || matchQA(text) || matchTopic(text));
+      if (L.enabled && L.endpoint && knownTopic && Spark.live.check(L.endpoint).ok && !screen(text).blocked) {
         var thinking = addBot(log, { text: "Thinking..." });
         liveAsk(text).then(function (out) {
           thinking.remove(); history.push({ role: "user", content: text }, { role: "assistant", content: out });
-          addBot(log, { text: out, anchor: D.chatAnchor, live: true });
+          addBot(log, { text: out, anchor: "Live answer from a helper your grown-up turned on. It can be wrong. " + D.chatAnchor, live: true });
         }, function () { thinking.remove(); offline(text, true); });
       } else offline(text, false);
     }
@@ -209,7 +336,7 @@
       }
       var fb = D.chatFallback, padded = normalize(text);
       var sug = (fb.suggestions || []).filter(function (s) { return (s.keywords || []).some(function (k) { return padded.indexOf(" " + k) >= 0; }); })[0] || fb.defaultSuggestion;
-      addBot(log, { title: fb.title, text: note + fb.message, steps: fb.howToRephrase, suggestion: sug, anchor: fb.realityAnchorReminder });
+      addBot(log, { title: fb.title, text: note + fb.message, steps: fb.howToRephrase, suggestion: sug, anchor: fb.realityAnchorReminder, safetyLine: FALLBACK_SAFETY_LINE });
     }
   }
   function addKid(log, text) {
@@ -221,6 +348,7 @@
     el.className = "msg bot" + (o.safety ? " safety" : "");
     var html = (o.title ? "<b>" + U.esc(o.title) + "</b>\n" : "") + U.esc(o.text || "");
     if (o.steps && o.steps.length) html += "<ul style=\"margin:6px 0 0 18px;padding:0;white-space:normal\">" + o.steps.map(function (s) { return "<li>" + U.esc(s) + "</li>"; }).join("") + "</ul>";
+    if (o.safetyLine) html += '<span class="anchor safety-line">' + U.esc(o.safetyLine) + "</span>";
     if (o.check) html += '<span class="anchor"><b>Check it for real:</b> ' + U.esc(o.check) + "</span>";
     else if (o.anchor) html += '<span class="anchor">' + U.esc(o.anchor) + "</span>";
     el.innerHTML = html;
@@ -244,5 +372,5 @@
     return el;
   }
 
-  Spark.wings.chat = { render: render, score: score, matchQA: matchQA, matchTopic: matchTopic, checkGuards: checkGuards };
+  Spark.wings.chat = { render: render, score: score, matchQA: matchQA, matchTopic: matchTopic, checkGuards: checkGuards, screen: screen };
 })();

@@ -3,8 +3,21 @@
 (function () {
   "use strict";
   var Spark = window.Spark, U = Spark.util, S = Spark.store, UI = Spark.ui, D = Spark.data;
-  var SAFE_URL = /^(https?:\/\/[^\s"'<>]+|\.{0,2}\/[^\s"'<>]*)$/i;
-  Spark.isSafeLink = function (u) { return !!u && SAFE_URL.test(String(u).trim()); };
+  /* Link rules: a relative path on this same site, or an https address whose host a grown-up approved in the Parent Deck.
+     Plain http, other schemes, and addresses with a name or password inside are never allowed. */
+  var REL_URL = /^(\.{1,2}\/|\/(?!\/))[A-Za-z0-9._~\/-]*$/;
+  Spark.linkHost = function (u) {
+    u = String(u || "").trim();
+    if (!/^https:\/\//i.test(u)) return "";
+    try { var p = new URL(u); return p.protocol === "https:" && !p.username && !p.password ? p.host.toLowerCase() : ""; } catch (e) { return ""; }
+  };
+  Spark.isSafeLink = function (u, approved) {
+    u = String(u || "").trim();
+    if (!u) return false;
+    if (REL_URL.test(u)) return true;
+    var h = Spark.linkHost(u);
+    return !!h && (approved || S.settings.approvedHosts || []).indexOf(h) >= 0;
+  };
   var wu = { subject: "math" };
 
   function render(view) {
@@ -14,7 +27,7 @@
         var url = S.settings.urls[s.id], linked = Spark.isSafeLink(url);
         return '<div class="card stack" style="border-top:8px solid ' + s.color + '"><div class="row"><span class="big-ico" style="font-size:2.2rem;width:60px;height:60px;display:grid;place-items:center;border-radius:16px;background:' + s.color + '">' + s.icon + '</span><h3 style="margin:0">' + U.esc(s.name) + '</h3></div>' +
           '<p class="small">' + U.esc(s.desc) + '</p>' +
-          (linked ? '<button class="btn teal" data-open="' + s.id + '">Launch ' + U.esc(s.name) + ' \u2197</button><span class="small muted">Opens the link your grown-up added.</span>'
+          (linked ? '<button class="btn teal" data-open="' + s.id + '">Launch ' + U.esc(s.name) + ' \u2197</button><span class="small muted">Opens ' + (Spark.linkHost(url) ? "a link on " + U.esc(Spark.linkHost(url)) : "a page on this site") + ' that your grown-up added.</span>'
             : '<span class="pill gold">Not linked yet</span><p class="small muted">Ask a grown-up to add this studio link in the Parent Deck. Until then, try the warm-up below!</p><button class="btn ghost" data-preview="' + s.id + '">Preview</button>') + '</div>';
       }).join("") + '</div>' +
       '<section class="card stack" style="margin-top:18px"><div class="row"><h2 style="margin:0">\uD83E\uDDE0 Warm-up Spark</h2><span class="spacer"></span><span class="pill">Grade ' + S.playGrade() + '</span></div>' +
