@@ -24,7 +24,7 @@
       t.className = "toast" + (kind ? " " + kind : "");
       t.textContent = msg;
       z.appendChild(t);
-      while (z.children.length > 3) z.removeChild(z.firstChild);
+      while (z.children.length > 2) z.removeChild(z.firstChild);
       setTimeout(function () { t.remove(); }, 2800);
     },
     celebrate: function (msg) {

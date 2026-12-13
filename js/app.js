@@ -8,6 +8,8 @@
     UI.show(id);
   }
   function boot() {
+    /* Nicknames saved by older builds are re-checked once; an unsafe one is swapped for a fresh safe nickname. */
+    if (S.state.profile && S.state.profile.nick && !Spark.nick.validate(S.state.profile.nick).ok) S.setProfile({ nick: Spark.nick.gen() });
     U.$("#brandBtn").onclick = function () { UI.go("home"); };
     U.$("#profileBtn").onclick = function () { Spark.wings.login.editModal(); };
     U.$("#parentBtn").onclick = Spark.parent.open;

@@ -68,8 +68,9 @@
   }
   function blankSettings() {
     return {
-      pin: "2468",
-      pinChanged: false,
+      pinHash: "",
+      pinSalt: "",
+      approvedHosts: [],
       urls: { math: "", science: "", library: "" },
       live: { enabled: false, endpoint: "", key: "", model: "" }
     };
@@ -79,6 +80,9 @@
   var settings = Object.assign(blankSettings(), U.store.get(SKEY, {}));
   settings.urls = Object.assign(blankSettings().urls, settings.urls || {});
   settings.live = Object.assign(blankSettings().live, settings.live || {});
+  /* Older builds kept a plain PIN. Remove it so a Parent PIN must be created fresh (stored only as a salted hash). */
+  delete settings.pin; delete settings.pinChanged;
+  if (!Array.isArray(settings.approvedHosts)) settings.approvedHosts = [];
 
   var listeners = [];
   function save() { U.store.set(KEY, state); listeners.forEach(function (fn) { try { fn(state); } catch (e) { /* keep going */ } }); }
@@ -211,18 +215,40 @@
       if (U.hash4(m[2]) !== m[1]) throw new Error("The code looks incomplete. Try copying the whole thing again.");
       var p = JSON.parse(U.fromB64(m[2]));
       var fresh = blank();
-      fresh.profile = p.p && p.p.nick ? { nick: String(p.p.nick).replace(/[^A-Za-z0-9]/g, "").slice(0, 18), avatar: p.p.avatar || "rocket", grade: String(p.p.grade || "3") } : null;
-      fresh.xp = Math.max(0, parseInt(p.x, 10) || 0);
-      fresh.badges = p.b || {}; fresh.gym = p.g || {}; fresh.labs = p.l || {}; fresh.home = p.h || {};
-      fresh.builds = Array.isArray(p.bu) ? p.bu : [];
-      fresh.once = p.o || {};
-      var s = p.s || [];
-      fresh.streak = s[0] || 0; fresh.bestStreak = s[1] || 0; fresh.mythRight = s[2] || 0; fresh.chatCount = s[3] || 0; fresh.bestPrompt = s[4] || 0;
+      /* Everything in a code is treated as untrusted: nickname re-checked, numbers clamped, only known badges and avatars kept. */
+      function num(v, max) { v = parseInt(v, 10); return isFinite(v) ? Math.max(0, Math.min(max, v)) : 0; }
+      function plain(o) { return o && typeof o === "object" && !Array.isArray(o) ? o : {}; }
+      var okAv = Store.AVATARS.some(function (a) { return a.id === (p.p && p.p.avatar); });
+      var nickClean = p.p && p.p.nick ? (Spark.nick ? Spark.nick.sanitize(p.p.nick) : String(p.p.nick).replace(/[^A-Za-z0-9]/g, "").slice(0, 16)) : "";
+      fresh.profile = nickClean ? { nick: nickClean, avatar: okAv ? p.p.avatar : "rocket", grade: ["K", "1", "2", "3", "4", "5"].indexOf(String(p.p.grade)) >= 0 ? String(p.p.grade) : "3" } : null;
+      fresh.xp = num(p.x, 20000);
+      fresh.badges = {}; plain(p.b) && Object.keys(plain(p.b)).forEach(function (k) { if (Store.BADGES.some(function (b) { return b.id === k; })) fresh.badges[k] = plain(p.b)[k]; });
+      fresh.gym = {}; Object.keys(plain(p.g)).slice(0, 200).forEach(function (k) { fresh.gym[String(k).slice(0, 60)] = num(plain(p.g)[k], 3); });
+      fresh.labs = {}; Object.keys(plain(p.l)).slice(0, 20).forEach(function (k) { var o = plain(plain(p.l)[k]), n = {}; ["question", "sim", "myth"].forEach(function (f) { if (o[f]) n[f] = true; }); Object.keys(o).forEach(function (f) { if (!(f in n) && /^[a-zA-Z0-9_]{1,24}$/.test(f)) n[f] = o[f] === true || typeof o[f] === "number" ? o[f] : true; }); fresh.labs[String(k).slice(0, 30)] = n; });
+      fresh.home = plain(p.h);
+      var okTxt = function (t) { return !(Spark.safety && Spark.safety.screen && Spark.safety.screen(String(t)).blocked); };
+      fresh.builds = (Array.isArray(p.bu) ? p.bu : []).slice(0, 30).filter(function (b) { return b && typeof b === "object" && typeof b.game === "string"; }).map(function (b) {
+        if (typeof b.title !== "string" || !okTxt(b.title)) b.title = "My Game";
+        b.title = b.title.slice(0, 40);
+        ["twist", "bossName", "victoryMessage"].forEach(function (k) { if (typeof b[k] === "string" && !okTxt(b[k])) b[k] = ""; });
+        return b;
+      });
+      fresh.once = {}; Object.keys(plain(p.o)).slice(0, 300).forEach(function (k) { fresh.once[String(k).slice(0, 80)] = true; });
+      var s = Array.isArray(p.s) ? p.s : [];
+      fresh.streak = num(s[0], 1000); fresh.bestStreak = num(s[1], 1000); fresh.mythRight = num(s[2], 1000); fresh.chatCount = num(s[3], 100000); fresh.bestPrompt = num(s[4], 100);
       state = fresh;
       save();
       return true;
     },
     resetAll: function () { state = blank(); save(); },
+    /* Full wipe used by "Forgot PIN": explorer data AND Parent settings (PIN, links, Live AI) go back to blank. */
+    resetEverything: function () {
+      state = blank(); save();
+      var fresh = blankSettings();
+      Object.keys(settings).forEach(function (k) { delete settings[k]; });
+      Object.assign(settings, fresh);
+      saveSettings();
+    },
 
     stats: function () {
       var labsDone = Object.keys(state.labs).filter(function (k) { return Store.labDone(k); }).length;
