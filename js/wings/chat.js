@@ -1,7 +1,6 @@
 /* Wing 5: Kid-Safe Ask Chat.
    Pipeline per message: 1) safety guards (first match wins) 2) homework coach 3) Q&A match (curriculum qaEntries, then built-in topics)
-   4) friendly fallback. Optional Live Mode (parent-enabled in the Parent Deck, off by default) runs only AFTER the full guard stack passes
-   and only for questions the offline helper already recognizes, and its replies are screened by the same guards before a child sees them.
+   4) friendly fallback with the grown-up safety line. Everything runs offline on this device; Stage 1 has no live AI mode.
    The Prompt Power Meter scores text live as the kid types and never blocks sending. */
 (function () {
   "use strict";
@@ -91,7 +90,7 @@
     }
     return null;
   }
-  /* Used before ANY text can leave a screen (chat, live mode) and for other free-text boxes. */
+  /* Used before ANY text can leave a screen (chat) and for other free-text boxes. */
   function screen(text) { var g = checkGuards(text); return { blocked: !!g, guard: g, id: g ? g.id : null }; }
   Spark.safety = {
     check: checkGuards,
@@ -190,62 +189,15 @@
   /* Added by the app to every "I do not know" fallback reply, whatever the curriculum text says. */
   var FALLBACK_SAFETY_LINE = "If something is bothering you or you feel unsafe, please tell a grown-up you trust.";
 
-  /* ---------- Live Mode (optional, parent supplied, OFF by default) ----------
-     Safest design for a static site:
-       1. index.html ships with connect-src 'self', so the browser itself blocks calls to other sites.
-       2. Live mode only turns on if the endpoint is allowed by that policy, so it works only when the site owner
-          self-hosts and adds the endpoint to connect-src (or serves a same-origin proxy).
-       3. Every message goes through the full guard stack BEFORE any request, and every reply is screened after. */
-  var history = [];
-  function cspConnectList() {
-    var meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
-    var m = meta && String(meta.getAttribute("content") || "").match(/connect-src([^;]*)/i);
-    return m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
-  }
-  Spark.live = {
-    check: function (ep) {
-      var u;
-      try { u = new URL(String(ep || "").trim(), location.href); } catch (e) { return { ok: false, reason: "That does not look like a web address." }; }
-      var local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
-      if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return { ok: false, reason: "The endpoint must use https." };
-      if (u.username || u.password) return { ok: false, reason: "Do not put a name or password inside the address." };
-      var list = cspConnectList(), same = u.origin === location.origin;
-      var allowed = (same && list.indexOf("'self'") >= 0) || list.indexOf(u.origin) >= 0 || list.indexOf("https:" + "/" + "/" + u.host) >= 0;
-      if (!allowed) return { ok: false, reason: "This site's security policy does not allow that address. Only the site owner can allow it, by editing connect-src in index.html. Until then Live AI Mode stays off and the offline helper answers." };
-      return { ok: true, url: u.href, host: u.host };
-    }
-  };
-  function cleanLive(out) {
-    out = String(out || "").replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/https?:\/\/\S+|www\.\S+/gi, "(link removed)").replace(/\s+/g, " ").trim();
-    return out.slice(0, 900);
-  }
-  function liveAsk(text) {
-    var L = S.settings.live;
-    /* Last gate: nothing blocked is ever sent. */
-    if (screen(text).blocked) return Promise.reject(new Error("blocked"));
-    var ok = Spark.live.check(L.endpoint);
-    if (!ok.ok) return Promise.reject(new Error("not allowed"));
-    var sys = "You are Canon Spark, a kind helper for kids in grades 3 to 5. Use short, simple sentences. Never ask for or repeat personal information. Do not give health or medical advice; tell the child to ask a parent. Avoid scary or unsafe topics. Coach homework with hints instead of answers. If you are not sure, say so. End by reminding the child to double-check facts with a book or a grown-up.";
-    var msgs = [{ role: "system", content: sys }].concat(history.slice(-6), [{ role: "user", content: text }]);
-    var headers = { "Content-Type": "application/json" };
-    if (L.key) headers.Authorization = "Bearer " + L.key;
-    return fetch(ok.url, { method: "POST", headers: headers, body: JSON.stringify({ model: L.model || undefined, messages: msgs, max_tokens: 300 }), referrerPolicy: "no-referrer", credentials: "omit" })
-      .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-      .then(function (j) {
-        var out = j.reply || j.answer || (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || (j.content && j.content[0] && j.content[0].text) || j.output_text || "";
-        out = cleanLive(out);
-        if (!out) throw new Error("empty");
-        if (screen(out).blocked) out = "I found an answer, but it did not pass the kid-safety check, so I will not show it. Let's ask a different question!";
-        return out;
-      });
-  }
+  /* Live AI Mode was removed from Stage 1 on 2026-12-13 after QA review. Every answer comes from the offline helper,
+     and no chat text ever leaves this device. */
 
   /* ---------- UI ---------- */
   var warnedPII = false;
   function render(view) {
     var R = D.chatRubric;
     view.innerHTML = UI.peekBanner() +
-      '<div style="margin:10px 0 14px"><h1>\uD83D\uDCAC Kid-Safe Ask Chat</h1><p class="muted">Ask big questions! Watch your Prompt Power Meter grow as you type. ' + (S.settings.live.enabled && S.settings.live.endpoint && Spark.live.check(S.settings.live.endpoint).ok ? '<span class="pill teal">Live mode on (set by a grown-up)</span>' : '<span class="pill">Offline curiosity notebook</span>') + '</p></div>' +
+      '<div style="margin:10px 0 14px"><h1>\uD83D\uDCAC Kid-Safe Ask Chat</h1><p class="muted">Ask big questions! Watch your Prompt Power Meter grow as you type. ' + '<span class="pill">Offline curiosity notebook</span>' + '</p></div>' +
       '<div class="chat-wrap"><div><div class="chat-log" id="log" aria-live="polite"></div>' +
       '<div class="row" style="margin-top:10px" id="starters">' + D.chatStarters.slice(0, 8).map(function (s, i) { return '<button class="chip small" data-start="' + i + '">' + U.esc(s) + '</button>'; }).join("") + '</div>' +
       '<div class="chat-input"><label for="ask" class="sr-only">Your question</label><textarea class="input" id="ask" maxlength="300" placeholder="Type your question here..." rows="2"></textarea><button class="btn teal" id="send">Send</button></div>' +
@@ -310,20 +262,10 @@
       if (sc.total >= 80) S.award("power-prompt");
       if (sc.tier && sc.tier.xpFirstTime) S.once("tier:" + (sc.tier.id || sc.tier.name), sc.tier.xpFirstTime, sc.tier.name + " prompt");
       UI.renderProfile();
-      var L = S.settings.live;
-      /* Live mode only answers questions the offline helper already recognizes. Anything it cannot answer stays
-         offline and gets the grown-up safety line, so unusual or worrying wording never leaves this page. */
-      var knownTopic = !!(mathCoach(text) || matchQA(text) || matchTopic(text));
-      if (L.enabled && L.endpoint && knownTopic && Spark.live.check(L.endpoint).ok && !screen(text).blocked) {
-        var thinking = addBot(log, { text: "Thinking..." });
-        liveAsk(text).then(function (out) {
-          thinking.remove(); history.push({ role: "user", content: text }, { role: "assistant", content: out });
-          addBot(log, { text: out, anchor: "Live answer from a helper your grown-up turned on. It can be wrong. " + D.chatAnchor, live: true });
-        }, function () { thinking.remove(); offline(text, true); });
-      } else offline(text, false);
+      offline(text);
     }
-    function offline(text, liveFailed) {
-      var note = liveFailed ? "(Live mode is not answering right now, so here is my offline notebook.) " : "";
+    function offline(text) {
+      var note = "";
       var mc = mathCoach(text);
       if (mc) { addBot(log, { text: note + mc.text, anchor: "Reality Anchor: check your answer by working it out a second way." }); return; }
       var q = matchQA(text);
