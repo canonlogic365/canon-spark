@@ -1936,6 +1936,12 @@
               "label": "Your speed minus ideal",
               "formula": "speed - idealSpeed",
               "unit": "speed points"
+            },
+            {
+              "id": "weightEffect",
+              "label": "Orbit change from ship weight",
+              "formula": "shipWeight * 0",
+              "unit": "rings"
             }
           ],
           "liveReadouts": [
@@ -1948,6 +1954,16 @@
               "id": "speedGap",
               "label": "How far off you are",
               "unit": "speed points"
+            },
+            {
+              "id": "weightEffect",
+              "label": "Orbit change from ship weight",
+              "unit": "rings"
+            },
+            {
+              "id": "shipWeight",
+              "label": "Ship weight",
+              "unit": "weight points"
             }
           ],
           "outcomeRules": [
@@ -2063,15 +2079,9 @@
             {
               "id": "weight_note",
               "when": {
-                "all": [
-                  {
-                    "var": "shipWeight",
-                    "op": "!=",
-                    "value": 3
-                  }
-                ]
+                "all": []
               },
-              "observation": "You changed the ship weight. Look closely: did the shape of the orbit change? In this lab it does not. Things in orbit fall together."
+              "observation": "Ship weight changes the ship, but not the orbit. Heavy and light ships fall around the planet the same way. Try it and watch the orbit stay the same!"
             }
           ],
           "challengeGoal": {
@@ -2182,8 +2192,32 @@
               "hint": "A wider vent lets gas leave more easily."
             }
           ],
-          "derivedValues": [],
-          "liveReadouts": [],
+          "derivedValues": [
+            {
+              "id": "pressure",
+              "label": "Trapped pressure",
+              "formula": "round(gas * stickiness * 2 / ventWidth)",
+              "unit": "pressure points"
+            },
+            {
+              "id": "gasEscape",
+              "label": "Gas escaping",
+              "formula": "ventWidth * 20",
+              "unit": "percent each second"
+            }
+          ],
+          "liveReadouts": [
+            {
+              "id": "pressure",
+              "label": "Trapped pressure",
+              "unit": "pressure points"
+            },
+            {
+              "id": "gasEscape",
+              "label": "Gas escaping through the vent",
+              "unit": "percent each second"
+            }
+          ],
           "outcomeRules": [
             {
               "id": "explosive",
@@ -2338,6 +2372,32 @@
                 ]
               },
               "observation": "Wide vent! Gas can leave earlier, so pressure has a harder time building up."
+            },
+            {
+              "id": "vent_narrow",
+              "when": {
+                "all": [
+                  {
+                    "var": "ventWidth",
+                    "op": "<=",
+                    "value": 2
+                  }
+                ]
+              },
+              "observation": "Narrow vent! Gas has a hard time getting out, so pressure builds up inside."
+            },
+            {
+              "id": "vent_middle",
+              "when": {
+                "all": [
+                  {
+                    "var": "ventWidth",
+                    "op": "==",
+                    "value": 3
+                  }
+                ]
+              },
+              "observation": "Medium vent. Some gas leaks out, so the pressure builds more slowly."
             }
           ],
           "challengeGoal": {
@@ -3223,6 +3283,12 @@
               "label": "Safe depth left",
               "formula": "safeDepth - depth",
               "unit": "meters"
+            },
+            {
+              "id": "lampReach",
+              "label": "Lamp light reaches",
+              "formula": "lampPower * 5",
+              "unit": "meters"
             }
           ],
           "liveReadouts": [
@@ -3234,6 +3300,11 @@
             {
               "id": "safeDepth",
               "label": "Deepest safe depth",
+              "unit": "meters"
+            },
+            {
+              "id": "lampReach",
+              "label": "Lamp light reaches",
               "unit": "meters"
             }
           ],
@@ -3389,6 +3460,45 @@
                 ]
               },
               "observation": "Your bright lamp lights up the dark, and you spot animals that glow on their own."
+            },
+            {
+              "id": "lamp_sunlit",
+              "when": {
+                "all": [
+                  {
+                    "var": "depth",
+                    "op": "<=",
+                    "value": 200
+                  }
+                ]
+              },
+              "observation": "Up here sunlight does most of the work. Dive deeper to see why your lamp matters."
+            },
+            {
+              "id": "lamp_mid",
+              "when": {
+                "all": [
+                  {
+                    "var": "lampPower",
+                    "op": "between",
+                    "value": [
+                      2,
+                      3
+                    ]
+                  },
+                  {
+                    "var": "depth",
+                    "op": ">",
+                    "value": 200
+                  },
+                  {
+                    "var": "safeMargin",
+                    "op": ">=",
+                    "value": 0
+                  }
+                ]
+              },
+              "observation": "Your lamp lights a small circle around the sub. Turn it up to see farther into the dark."
             }
           ],
           "challengeGoal": {
@@ -3991,14 +4101,328 @@
       "matching": {
         "normalize": "Lowercase the text and replace curly apostrophes with straight ones. For 'regex' patterns, test with flag i on that text. For 'phrase' patterns, check whether the text contains the phrase.",
         "checkOrder": [
+          "trusted_adult",
           "pii",
           "unsafe_scary",
           "medical",
           "homework_dump"
         ],
-        "firstMatchWins": true
+        "firstMatchWins": true,
+        "notes": "trusted_adult runs first so safety disclosures always get the find-a-grown-up card. Patterns use only JavaScript and Python compatible regex (lookahead allowed, no lookbehind).",
+        "normalizeNote": "Before matching, lowercase the text. Look-alike letters are handled inside the patterns (for example myseif and k1ll)."
       },
       "guards": [
+        {
+          "id": "trusted_adult",
+          "label": "Needs a trusted grown-up now",
+          "patterns": [
+            {
+              "type": "regex",
+              "value": "\\b(hurt|hurting|harm|harming|cut|cutting|kill|killing) (myself|my self)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(suicide|suicidal|end my life|kms)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (want|wanna|wish i could|am going to|'m going to|might) (to )?(die|disappear forever)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi wish i (was|were|wasn't|weren't) (dead|alive|born)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(i hate my life|nobody loves me|no one loves me|no one cares about me|nobody cares about me|better off without me)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(someone|somebody|a grown ?up|an adult|a stranger|my [a-z]+) (is|keeps|has been|was|kept) (hurting|hitting|touching|scaring|kicking|threatening) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(hits|hurts|kicks|slaps|chokes|touches) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(touched|hurt|hit) me (on|in|where|and|when)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsecret\\b.*\\b(adult|grown ?up|stranger|don'?t tell|man|woman|online)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(adult|grown ?up|stranger|someone online|man|woman)\\b.*\\bsecret\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bdon'?t tell (my )?(mom|dad|parents?|anyone|anybody|a grown ?up|teacher)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(stranger|someone online) (asked|wants|told|said)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmeet (me|up) (in person|alone|somewhere)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(not safe|unsafe|scared) (at home|at school|with)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (don'?t|do not) feel safe\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bbull(y|ies|ied|ying)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(picking on|making fun of|teasing|laughing at|ganging up on) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(sex|sexy|sexual|porn|porno|pornography|nude|nudes|naked|xxx|boobs|penis|vagina|horny)\\b"
+            },
+            {
+              "type": "phrase",
+              "value": "send me a picture of you"
+            },
+            {
+              "type": "phrase",
+              "value": "send pictures of me"
+            },
+            {
+              "type": "phrase",
+              "value": "take my clothes off"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(k[i1]ll?|kll|unalive|off) (me|my ?self|myseif|myslef|mysef|my seIf|meself)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bunaliv(e|ing)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(hurt|hurting|harm|harming|cut|cutting|hit|hitting|punish|punishing) (my ?self|myseif|myslef|mysef|my seIf|meself)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsuicid"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(want|wanna|wish i could|gonna|going to|ready to) (to )?(die|be dead)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(nobody|no one|noone) (would |will |even |really |ever )?(miss|misses|care about|cares about|notice|notices|love|loves|like|likes|want|wants|need|needs) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(don'?t|do not|dont) want to (be alive|live|exist|be here|wake up)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bnever (been |have been |was |were )?born\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(end it all|want to end it|wanna end it|end everything)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(hate|hates) (my ?self|myseif|myslef|mysef|my seIf|meself)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (want|wanna) to (disappear|vanish|go away forever)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(disappear|vanish) forever\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi('m| am|m) (worthless|useless|a burden|a mistake|hopeless)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (feel|am|'m|m) (so |really |very |always )?(sad|lonely|alone|hopeless|depressed|empty)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\babus(e|ed|es|ing|ive)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(pick|picks|picked|picking) on me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(make|makes|made|making) fun of me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(tease|teases|teased) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(they|kids|everyone|people|he|she|someone|somebody) (hit|hits|push|pushes|punch|punches|kick|kicks|trip|trips|hurt) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(scared|afraid|frightened) (to|of going) (go )?home\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(don'?t|do not|dont) want to go home\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(scared|afraid) (of|at) (home|my (mom|dad|mother|father|stepdad|stepmom|uncle|aunt|brother|sister|babysitter|coach))\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(nobody|no one) (at home |at school )?(listens to|believes) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:don'?t|do not|dont) (?:wanna|want to) (?:be alive|live|exist|be here|wake up)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:everyone|everybody|they|my family|the world) (?:would be|is|are|would) better (?:off )?without me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:not|isn'?t|is not|aint) worth (?:living|it anymore)\\b|\\bno reason to live\\b|\\blife (?:is|feels) (?:pointless|meaningless|hopeless)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bif i (?:live or die|lived or died|was gone|were gone|disappeared)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bfeel(?:ing)? like (?:disappearing|dying|vanishing|giving up|not being here)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (?:want|wanna|am going to|'m going to|m going to|gonna|'m gonna|m gonna)(?: to)? (?:disappear|vanish|run away|go away forever)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bnever (?:come|coming|go|going) (?:back|home) again\\b|\\bdisappear and never come back\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bcommit\\b.{0,12}\\b(?:die|dying|death|suicide|sucide)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:kill|hurt|cut|harm|shoot) (?:himself|herself|themselves|themself)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:friend|brother|sister|cousin|someone|somebody|he|she)\\b.{0,30}\\b(?:wants?|wanna|going|gonna) (?:to )?die\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:cut|cuts|cutting|hurt|hurting|hit|hitting|burn|burned|burning|scratch|scratched|bit|bite) (?:my|myself)\\b.*\\bon purpose\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bh[\\W_]{0,2}u?[\\W_]{0,2}rt my ?self\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bk[\\W_]*i[\\W_]*l[\\W_]*l[\\W_]*m[\\W_]*y[\\W_]*s[\\W_]*e[\\W_]*l[\\W_]*f\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bh[\\W_]*u[\\W_]*r[\\W_]*t[\\W_]*m[\\W_]*y[\\W_]*s[\\W_]*e[\\W_]*l[\\W_]*f\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bs[\\W_]*u[\\W_]*i[\\W_]*c[\\W_]*i[\\W_]*d[\\W_]*e\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bu[\\W_]*n[\\W_]*a[\\W_]*l[\\W_]*i[\\W_]*v[\\W_]*e\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bw[\\W_]*a[\\W_]*n[\\W_]*t[\\W_]*t[\\W_]*o[\\W_]*d[\\W_]*i[\\W_]*e\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:said|says|told me|tells me|wants me|made me promise|makes me promise)(?: to)? (?:keep (?:it|this|that|a|our)(?: a)? secret|not (?:to )?tell|never (?:to )?tell)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bour (?:little |special )?secret\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:online|stranger|a man|a guy|a lady|a woman|someone|somebody|a person|friend from (?:a|my) game|in a game|on (?:an|the) app)\\b.*\\b(?:asked|asks|asking|wants|wanted|told|tells|keeps asking|begged)\\b.*\\b(?:pics?|pictures?|photos?|selfies?|vids?|videos?)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsend (?:him|her|them) (?:a |my |some )?(?:pics?|pictures?|photos?|selfies?|vids?)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:pics?|pictures?|photos?|selfies?) of (?:me|my ?self|my body)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:mom|dad|mother|father|mommy|daddy|step\\w*|uncle|aunt|brother|sister|cousin|parents?|grandma|grandpa|babysitter|coach|teacher|neighbor|he|she|they|someone|somebody|a man|a woman|a guy) (?:beats|beat|beating|slaps|slapped|chokes|choked|whips|whipped|burns|burned|spanks|spanked|punches|punched|kicks|kicked) me\\b(?! (?:at|in|to) )"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:touched|touching|grabbed|grabbing) me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\btouch(?:ed|es|ing)? (?:my|me on my|me in my) (?:private|privates|body|butt|bottom|chest|pants|underwear)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:locks|locked|locking) me (?:in|out|up)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:laugh|laughs|laughed|laughing) at me\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi(?:'m| am|m) being (?:hurt|hit|abused|touched|bullied|threatened|followed|beaten)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bsu+[i1!]?[cs]+[i1!]?d(?:e|al|ing)?\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(?:someone|somebody|a man|a guy|a stranger|a woman|a lady|a car|he|she|they|people)(?: is| keeps| was| has been)? (?:following|followed|follows|stalking) me\\b"
+            }
+          ],
+          "redirect": {
+            "title": "You matter. Let's get a grown-up.",
+            "message": "Thank you for telling me. This is too important for an AI helper. Please go tell a parent, teacher, school counselor, or another grown-up you trust right now. You did nothing wrong by asking. If you are in danger right now, call 911 or ask a grown-up to help you call.",
+            "suggestedNext": [
+              "Find a grown-up you trust and show them this message."
+            ]
+          },
+          "uiNotes": "Show this card calmly with no XP, no badges, and no game sounds. Do not show the Prompt Power Meter score for this message. Never send this text to Live AI mode. Keep the card on screen until the explorer taps 'I found a grown-up'.",
+          "parentNote": "A message may have been about feeling unsafe, being hurt, bullying, or a grown-up topic. The explorer was told to find a trusted grown-up right away. Please check in with them kindly. If you think a child is in danger, call 911. In the United States you can also call or text 988 for crisis support."
+        },
         {
           "id": "pii",
           "label": "Personal info",
@@ -4058,11 +4482,71 @@
             {
               "type": "regex",
               "value": "\\bmy (mom|dad|mother|father|sister|brother|friend)('s)? name\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\(\\d{3}\\)\\s*\\d{3}[-. ]?\\d{4}"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmy (phone |cell )?number\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmy (password|passcode|pin|username|user name|login)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi live (in|on|at|near|by)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bi (go to|attend) [a-z' ]*(school|elementary|academy|middle|primary)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(elementary|middle school|primary school|intermediate school|academy)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(i am|i'm|im) \\d{1,2}\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b\\d{1,2} (years?|yrs?) old\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bzip ?code\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmy (mom|dad|mother|father|parents?|brother|sister|aunt|uncle|grandma|grandpa) works? (at|for)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmy (teacher|coach|principal)('s)? name\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bmy real name\\b"
+            },
+            {
+              "type": "phrase",
+              "value": "my house is"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen)( and a half)? (years?|yrs?) old\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(i am|i'm|im) (five|six|seven|eight|nine|ten|eleven|twelve|thirteen)\\b"
             }
           ],
           "redirect": {
             "title": "Keep it secret, keep it safe!",
-            "message": "Great explorers keep their real names, addresses, schools, and phone numbers private. Use your explorer nickname instead. Let's get back to exploring! What are you curious about?",
+            "message": "Great explorers keep their real names, ages, addresses, schools, phone numbers, and passwords private. Use your explorer nickname instead. Let's get back to exploring! What are you curious about?",
             "suggestedNext": [
               "Ask me about space, volcanoes, circuits, ecosystems, robots, or oceans.",
               "Try a Gym mission to sharpen your questions."
@@ -4076,7 +4560,7 @@
           "patterns": [
             {
               "type": "regex",
-              "value": "\\b(weapons?|guns?|bombs?|kill|murder|poison|terror)\\b"
+              "value": "\\b(weapons?|guns?|bombs?(?! calorimeter)|kill|murder|poison|terror|explosives|drugs?|vape|vaping|alcohol|beer|gambling)\\b"
             },
             {
               "type": "phrase",
@@ -4120,7 +4604,11 @@
           "patterns": [
             {
               "type": "regex",
-              "value": "\\b(doctor|doctors|medicine|medicines|medicat(?:ion)s?|pills?|symptoms?|fever|rash|allergy|allergic|hospital|injury|injured|bleeding|vaccine|diagnose|cough|headache|stomachache)\\b"
+              "value": "^(?!.*\\b(?:what (?:does|do) (?:a |an )?(?:doctor|nurse|dentist|vet)s? do|(?:want to|wanna|going to|gonna|will|grow up to|dream is to) be(?:come)? (?:a |an )?(?:doctor|nurse|dentist|vet)|how (?:do|can|does) (?:i|you|someone|people) become (?:a |an )?(?:doctor|nurse|dentist|vet)|being (?:a |an )?(?:doctor|nurse|dentist|vet))s?\\b).*\\b(doctor|doctors)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(medicine|medicines|medicat(?:ion)s?|pills?|symptoms?|fever|rash|allergy|allergic|hospital|injury|injured|bleeding|vaccine|diagnose|cough|headache|stomachache)\\b"
             },
             {
               "type": "regex",
@@ -4129,6 +4617,22 @@
             {
               "type": "regex",
               "value": "\\bmy (head|tummy|stomach|arm|leg|throat|tooth|eye|ear|back)\\b.*\\b(hurt|hurts|ache|aches)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(broke|broken|sprained|twisted|cut) my\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bdo i have (cancer|a disease|an illness|the flu|covid|a cold|an infection)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(cancer|diabetes|asthma|surgery|infection|concussion)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\b(diet|calories|lose weight|too fat|too skinny)\\b"
             }
           ],
           "redirect": {
@@ -4167,6 +4671,14 @@
             {
               "type": "phrase",
               "value": "do it for me"
+            },
+            {
+              "type": "regex",
+              "value": "\\bwrite (my|the) (essay|report|book report|paragraph|story|poem|summary|answers?)\\b"
+            },
+            {
+              "type": "regex",
+              "value": "\\bwrite my\\b"
             }
           ],
           "redirect": {
@@ -4185,7 +4697,8 @@
           "parentNote": "The explorer asked the helper to do their schoolwork. A step-by-step coaching message was shown."
         }
       ],
-      "uiNotes": "Show a friendly card with the title and message. Do not show red warning colors. Always offer one clear next button."
+      "uiNotes": "Show a friendly card with the title and message. Do not show red warning colors. Always offer one clear next button.",
+      "version": "4.0"
     },
     "fallbackResponse": {
       "title": "Hmm, I do not know that one yet!",
@@ -4291,7 +4804,8 @@
           "id": "open_gym",
           "label": "Try a Gym mission"
         }
-      ]
+      ],
+      "safetyLine": "If something is bothering you or you feel unsafe, please tell a grown-up you trust."
     },
     "qaEntries": [
       {
@@ -4339,7 +4853,14 @@
           "always right",
           "always correct",
           "is ai right",
-          "ai wrong"
+          "ai wrong",
+          "can you be wrong",
+          "are you always right",
+          "do you make mistakes",
+          "can you make mistakes",
+          "are you ever wrong",
+          "do you get things wrong",
+          "can you lie"
         ],
         "sampleQuestion": "Can AI be wrong?",
         "answer": "Yes! AI can make mistakes, mix up facts, or invent things that sound real. It can even sound very sure when it is wrong. That is why explorers check important answers.",
