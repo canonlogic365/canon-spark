@@ -1,4 +1,4 @@
-/* PIN-gated Parent Deck: progress dashboard, content sources, Home Learning links, optional Live AI settings,
+/* PIN-gated Parent Deck: progress dashboard, content sources, Home Learning links,
    backup export/import, PIN change, reset, and the Kid-Safety & Privacy Promise. */
 (function () {
   "use strict";
@@ -32,7 +32,7 @@
 
   function forgotPin() {
     var mc = mathCheck();
-    var m = UI.openModal('<h2 id="modalTitle">Forgot the PIN?</h2><p>There is no way to look the PIN up or skip it. The only fix is a <b>full reset</b>. It erases the explorer, XP, badges, saved builds, Home Learning links, and Live AI settings on this device.</p>' +
+    var m = UI.openModal('<h2 id="modalTitle">Forgot the PIN?</h2><p>There is no way to look the PIN up or skip it. The only fix is a <b>full reset</b>. It erases the explorer, XP, badges, saved builds, and Home Learning links on this device.</p>' +
       '<p><b>Grown-up check:</b> ' + U.esc(mc.q) + '</p><label class="sr-only" for="fpAns">Answer</label><input id="fpAns" class="input" inputmode="numeric" autocomplete="off" style="max-width:200px" maxlength="5">' +
       '<p class="small" id="fpMsg" role="alert"></p><div class="row"><button class="btn danger" id="fpGo">Continue to reset</button><button class="btn ghost" id="fpBack">Back</button></div>');
     U.$("#fpBack", m).onclick = pinGate;
@@ -151,15 +151,7 @@
       '<label class="check"><input type="checkbox" id="urlOk"> I checked these web addresses and I trust them for my explorer.</label>' +
       '<button class="btn sm" id="saveUrls">Save links</button> <span class="small" id="urlMsg" role="status"></span>' +
 
-      '<h3 style="margin-top:20px">Advanced: Live AI Mode (off, and blocked by default)</h3>' +
-      '<div class="banner info small">Canon Spark works fully offline and never needs this. Live mode is a hook for grown-ups who host the app themselves. This site ships with a security policy (connect-src self) that stops the browser from calling any other website, so Live mode cannot turn on until the site owner edits that policy in index.html to allow one endpoint. <b>If you turn it on, your explorer\'s questions leave this device and go to that endpoint.</b> Before anything is sent, every question is checked for private info, safety topics, health questions, and homework shortcuts. Blocked questions never leave the device. Replies are checked the same way, and a Reality Anchor note is added.</div>' +
-      '<label class="check"><input type="checkbox" id="liveOn"' + (set.live.enabled ? " checked" : "") + '> Enable Live AI Mode (I understand questions will be sent to my endpoint)</label>' +
-      '<div class="grid grid-2"><div class="field"><label for="liveEp">Endpoint (https only)</label><input class="input" id="liveEp" value="' + U.esc(set.live.endpoint) + '" placeholder="Your endpoint address" spellcheck="false"></div>' +
-      '<div class="field"><label for="liveModel">Model name (optional)</label><input class="input" id="liveModel" value="' + U.esc(set.live.model) + '" spellcheck="false"></div>' +
-      '<div class="field"><label for="liveKey">API key (optional, kept only in this browser)</label><input class="input" id="liveKey" type="password" value="' + U.esc(set.live.key) + '" autocomplete="off"></div></div>' +
-      '<div class="row" style="margin-top:8px"><button class="btn sm" id="saveLive">Save Live settings</button><button class="btn sm ghost" id="clearKey">Forget key</button><span class="small" id="liveMsg" role="status"></span></div>' +
-
-      '<h3 style="margin-top:20px">Backup code</h3><p class="small muted">Move progress to another device. The code holds the nickname, XP, badges, progress, and saved builds. It never holds the PIN or any API key.</p>' +
+      '<h3 style="margin-top:20px">Backup code</h3><p class="small muted">Move progress to another device. The code holds the nickname, XP, badges, progress, and saved builds. It never holds the PIN.</p>' +
       '<div class="row"><button class="btn sm" id="mkCode">Make backup code</button><button class="btn sm ghost" id="dlCode" disabled>Download as file</button><button class="btn sm ghost" id="cpCode" disabled>Copy</button></div>' +
       '<textarea class="input code-box" id="codeOut" rows="3" readonly placeholder="Your backup code appears here"></textarea>' +
       '<div class="field" style="margin-top:8px"><label for="codeIn">Restore from a code</label><textarea class="input code-box" id="codeIn" rows="3" placeholder="Paste a SPARK1 code"></textarea></div>' +
@@ -170,7 +162,7 @@
       '<h3 style="margin-top:20px">Reset explorer data</h3><p class="small muted">Erases the explorer, XP, badges, progress, and saved builds on this device. Make a backup first if you want to keep them.</p><button class="btn sm danger" id="resetAll">Reset explorer data</button>' +
 
       '<h3 style="margin-top:20px">Kid-Safety & Privacy Promise</h3><ul class="small">' +
-      '<li>No accounts, no ads, no trackers, no analytics. Nothing leaves this device. Live AI Mode is off and blocked by the site security policy unless a site owner changes it.</li>' +
+      '<li>No accounts, no ads, no trackers, no analytics. Nothing leaves this device, and Ask Chat answers fully offline.</li>' +
       '<li>Explorers use fun nicknames. The app never asks for real names, schools, addresses, or phone numbers, and Ask Chat blocks personal info.</li>' +
       '<li>No health or medical advice. Those questions are redirected to a trusted grown-up.</li>' +
       '<li>No open-web links for kids. Studio links appear only when a grown-up adds them here.</li>' +
@@ -192,18 +184,6 @@
       set.approvedHosts = hosts; S.saveSettings();
       U.$("#urlMsg", m).textContent = "Saved!";
     };
-    U.$("#saveLive", m).onclick = function () {
-      var ep = U.$("#liveEp", m).value.trim(), on = U.$("#liveOn", m).checked, msg = U.$("#liveMsg", m);
-      var keep = { endpoint: ep, model: U.$("#liveModel", m).value.trim(), key: U.$("#liveKey", m).value.trim() };
-      if (!on) { set.live = Object.assign({ enabled: false }, keep); S.saveSettings(); msg.textContent = "Saved. Live mode is OFF."; return; }
-      var chk = Spark.live.check(ep);
-      if (!chk.ok) { set.live = Object.assign({ enabled: false }, keep); S.saveSettings(); U.$("#liveOn", m).checked = false; msg.textContent = "Live mode stays OFF. " + chk.reason; return; }
-      UI.confirm("Turn on Live AI Mode?", "Your explorer's questions that pass the safety checks will be sent to " + chk.host + ". Blocked questions are never sent. Only turn this on if you run and trust that endpoint.", "Yes, turn it on").then(function (ok) {
-        if (ok) { set.live = Object.assign({ enabled: true }, keep); S.saveSettings(); UI.toast("Live mode is ON."); }
-        openDeck();
-      });
-    };
-    U.$("#clearKey", m).onclick = function () { set.live.key = ""; U.$("#liveKey", m).value = ""; S.saveSettings(); U.$("#liveMsg", m).textContent = "Key removed."; };
     var code = "";
     U.$("#mkCode", m).onclick = function () { code = S.exportCode(); U.$("#codeOut", m).value = code; U.$("#dlCode", m).disabled = false; U.$("#cpCode", m).disabled = false; UI.renderProfile(); };
     U.$("#dlCode", m).onclick = function () { U.download("canon-spark-backup.txt", code + "\n", "text/plain"); };
