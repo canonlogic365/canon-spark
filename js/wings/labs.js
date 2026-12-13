@@ -101,7 +101,7 @@
     var controls = U.$("#controls", body);
     controls.innerHTML = sim.variables.map(function (v) {
       if (v.min === 0 && v.max === 1 && v.step === 1) {
-        return '<label class="row" style="font-weight:800"><input type="checkbox" data-var="' + v.id + '"' + (vals[v.id] ? " checked" : "") + ' style="width:26px;height:26px"> ' + U.esc(v.label.replace(/\s*\(.*\)$/, "")) + '</label>';
+        return '<label class="row" style="font-weight:800"><input type="checkbox" data-var="' + v.id + '"' + (vals[v.id] ? " checked" : "") + '> ' + U.esc(v.label.replace(/\s*\(.*\)$/, "")) + '</label>';
       }
       return '<div class="slider-row"><label for="v_' + v.id + '" class="lbl">' + U.esc(v.label) + '</label><span class="val" id="vv_' + v.id + '"></span>' +
         '<input type="range" id="v_' + v.id + '" data-var="' + v.id + '" min="' + v.min + '" max="' + v.max + '" step="' + v.step + '" value="' + vals[v.id] + '">' + (v.hint ? '<span class="small muted" style="grid-column:1/-1">' + U.esc(v.hint) + '</span>' : '') + '</div>';

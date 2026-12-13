@@ -81,7 +81,7 @@
     var g = gameDef(b.game), tpl = g.builderPromptTemplate || "Build a " + g.title + " game. My twist: {twist}";
     return tpl.replace(/\{(\w+)\}/g, function (all, k) { if (k === "twist") return b.twist || "No twist yet."; var v = getVal(b, k); return v != null ? String(v) : all; });
   }
-  function piiCheck(text) { return Spark.safety ? Spark.safety.isPII(text) : false; }
+  function piiCheck(text) { return Spark.safety ? Spark.safety.screen(text).blocked : false; }
 
   var ws = { build: null, game: null, unbindPad: null, timer: 0 };
 
@@ -99,6 +99,13 @@
     else if (b.game === "maze_runner") ws.game = Spark.games.maze(U.$("#gameCanvas", view), cfg, hooks);
     else ws.game = Spark.games.quiz(U.$("#quizHost", view), cfg, hooks);
     status.textContent = b.game === "boss_quiz" ? "Battle on! Tap the right answers." : "Press an arrow key, WASD, or the pad to start.";
+    if (b.game !== "boss_quiz") {
+      var go = function () { if (/^Press an arrow/.test(status.textContent)) status.textContent = "Playing! Dodge, collect, and reach the goal."; document.removeEventListener("keydown", go, true); };
+      if (ws.keyF) document.removeEventListener("keydown", ws.keyF, true);
+      ws.keyF = function f(ev) { if (/^(Arrow|w|a|s|d|W|A|S|D)/.test(ev.key)) { go(); document.removeEventListener("keydown", f, true); } };
+      document.addEventListener("keydown", ws.keyF, true);
+      U.$$("[data-dir]", view).forEach(function (d) { d.addEventListener("pointerdown", go, { once: true }); });
+    }
   }
   function cfgFor(b) {
     return { title: b.title, settings: Object.assign({}, b.settings), extra: Object.assign({}, b.extra), theme: Object.assign({}, b.theme), twist: b.twist,
@@ -113,6 +120,10 @@
   function render(view) {
     if (!ws.build) ws.build = newBuild(D.workshopGames[0].id, "easy");
     var b = ws.build, g = gameDef(b.game);
+    /* Letting go of a slider hands the keyboard back to the game, so arrow keys do not nudge the slider. */
+    view.onpointerup = function (e) { if (e.target && e.target.type === "range") e.target.blur(); };
+    view.onkeyup = function (e) { if (e.target && e.target.type === "range") e.target.blur(); };
+    view.addEventListener("change", function (e) { if (e.target && e.target.type === "range") e.target.blur(); });
     view.innerHTML = UI.peekBanner() +
       '<div style="margin:10px 0 14px"><h1>\uD83C\uDFAE Creator Workshop</h1><p class="muted">Pick a game, steer it with Builder Prompts, and play your creation live. Then export it to keep building with a grown-up.</p></div>' +
       '<div class="template-pick">' + D.workshopGames.map(function (x) {

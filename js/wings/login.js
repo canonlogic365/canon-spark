@@ -6,10 +6,53 @@
   var ADJ = ["Cosmic", "Turbo", "Brave", "Sparky", "Jolly", "Galaxy", "Mighty", "Clever", "Zippy", "Lucky", "Rocket", "Pixel", "Sunny", "Thunder", "Nova", "Quantum"];
   var NOUN = ["Otter", "Comet", "Falcon", "Panda", "Gecko", "Nebula", "Koala", "Robot", "Dolphin", "Tiger", "Wombat", "Meteor", "Penguin", "Lynx", "Narwhal", "Quasar"];
   function genNick() { return U.pick(ADJ) + U.pick(NOUN) + U.randInt(10, 99); }
-  function cleanNick(s) { return String(s || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 18); }
 
-  /* Looks like a real first-plus-last name typed together, e.g. two capitalized words joined. We only warn, kindly. */
-  function looksLikeRealName(raw) { return /^[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}$/.test(String(raw).trim()); }
+  /* ---------- Nickname safety ----------
+     Rules: letters and numbers only, 3 to 16 characters, no spaces, no digit runs of 3+, at most 3 digits in all,
+     no address words, emails, links, or things that look like a first plus last name. */
+  var ADDRESS_WORDS = ["street", "st", "avenue", "ave", "road", "rd", "lane", "ln", "drive", "dr", "boulevard", "blvd", "court", "ct", "circle", "cir", "highway", "hwy", "parkway", "pkwy", "apartment", "apt", "suite", "ste", "unit", "box", "zip", "zipcode"];
+  /* Fun words that make a two-part nickname clearly a nickname and not a real first and last name. */
+  var FUN_WORDS = ADJ.concat(NOUN).concat(["Space", "Star", "Stars", "Moon", "Sun", "Cat", "Dog", "Dragon", "Dino", "Fox", "Owl", "Bot", "Ninja", "Wizard", "Robo", "Cyber", "Galaxy", "Rocket", "Planet", "Comet", "Super", "Mega", "Ultra", "Hyper", "Turbo", "Blue", "Red", "Green", "Gold", "Silver", "Fire", "Ice", "Storm", "Lava", "Wave", "Sky", "Cloud", "Spark", "Zap", "Boom", "Jelly", "Taco", "Pizza", "Cookie", "Bunny", "Shark", "Whale", "Bear", "Wolf", "Lion", "Eagle", "Hawk", "Frog", "Bug", "Bee", "Ant", "Unicorn", "Pirate", "Knight", "Hero", "Captain", "Pilot", "Explorer", "Builder", "Coder", "Gamer", "Maker"]).map(function (w) { return w.toLowerCase(); });
+  function nickWords(raw) { return String(raw).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/(\d)([A-Za-z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter(Boolean); }
+  function looksLikeFullName(t) {
+    var s = t.toLowerCase().replace(/\d+$/, ""), names = Spark.firstNames || [];
+    if (!/^[a-z]+$/.test(s)) return false;
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (s.length >= n.length + 3 && s.indexOf(n) === 0) {
+        var rest = s.slice(n.length);
+        if (FUN_WORDS.indexOf(rest) < 0 && FUN_WORDS.indexOf(s) < 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function validateNick(raw) {
+    raw = String(raw == null ? "" : raw);
+    var t = raw.trim();
+    var fail = function (msg) { return { ok: false, msg: msg + " Try a fun one like " + genNick() + "!" }; };
+    if (!t) return fail("Your nickname is empty.");
+    if (/@/.test(t) || /\.(com|net|org|edu|io|us)\b/i.test(t) || /(https?|www)/i.test(t) || /[\/:]/.test(t)) return fail("Nicknames cannot be emails or web links.");
+    if (/\s/.test(t)) return fail("No spaces, please. A nickname is one fun word, so it does not look like a real name.");
+    if (/[^A-Za-z0-9]/.test(t)) return fail("Use letters and numbers only.");
+    if (t.length < 3) return fail("Nicknames need at least 3 letters or numbers.");
+    if (t.length > 16) return fail("Nicknames can be 16 characters at most.");
+    if (/\d{3,}/.test(t) || (t.match(/\d/g) || []).length > 3) return fail("That has too many numbers, and numbers can be a phone number or address. Use 1 or 2 numbers at most.");
+    if (!/[A-Za-z]{2,}/.test(t)) return fail("Add some letters to make it a name.");
+    var words = nickWords(t).map(function (w) { return w.toLowerCase(); });
+    if (words.some(function (w) { return ADDRESS_WORDS.indexOf(w) >= 0; }) || /\d[a-z]{2,}(street|avenue|road|lane|drive|boulevard|blvd|court)$/i.test(t) || /^(street|avenue|road|lane|drive|blvd)\d/i.test(t))
+      return fail("That looks like part of an address, and explorers keep addresses private.");
+    if (Spark.safety && Spark.safety.screen(t).blocked) return fail("That looks like private or unsafe info.");
+    /* Any case: a common first name followed by 3 or more letters that are not a fun theme word, e.g. "samsmith". */
+    if (looksLikeFullName(t)) return fail("That might look like a real first and last name.");
+    var alpha = nickWords(t).filter(function (w) { return /^[A-Za-z]+$/.test(w); });
+    if (alpha.length >= 2 && alpha.length <= 3 && /^[A-Z][a-z]{2,}([A-Z][a-z]{2,}){1,2}\d{0,2}$/.test(t) && !alpha.some(function (w) { return FUN_WORDS.indexOf(w.toLowerCase()) >= 0; }))
+      return fail("That might look like a real first and last name.");
+    return { ok: true, nick: t };
+  }
+  /* For codes and old data: keep a good nickname, otherwise swap in a fresh safe one. */
+  function sanitizeNick(raw) { var v = validateNick(String(raw || "").replace(/\s+/g, "")); return v.ok ? v.nick : genNick(); }
+  Spark.nick = { validate: validateNick, sanitize: sanitizeNick, gen: genNick };
 
   function profileForm(root, opts) {
     var p = S.state.profile || {};
@@ -17,9 +60,9 @@
     root.innerHTML =
       '<div class="stack">' +
       '<div class="field"><label for="nickInput">Explorer nickname</label>' +
-      '<div class="row"><input id="nickInput" class="input" style="flex:1;min-width:180px" maxlength="18" autocomplete="off" spellcheck="false" value="' + U.esc(state.nick) + '">' +
+      '<div class="row"><input id="nickInput" class="input" style="flex:1;min-width:180px" maxlength="16" autocomplete="off" spellcheck="false" value="' + U.esc(state.nick) + '">' +
       '<button class="btn gold" type="button" id="nickGen">\uD83C\uDFB2 New idea</button></div>' +
-      '<p class="small muted" id="nickHelp">Pick a fun explorer nickname. Never use your real full name! Letters and numbers only.</p></div>' +
+      '<p class="small muted" id="nickHelp">Pick a fun explorer nickname. Never use your real full name! Letters and numbers only, no spaces.</p></div>' +
       '<div class="field"><span class="lbl">Choose your explorer badge</span><div class="avatar-grid" id="avGrid"></div></div>' +
       '<div class="field"><span class="lbl">Your grade band</span><div class="row" id="gradeRow"></div>' +
       '<p class="small muted">Grades 3, 4, and 5 are fully playable. K, 1, and 2 get a Sneak Peek of Grade 3 for now.</p></div>' +
@@ -42,19 +85,20 @@
       U.$$("[data-g]", root).forEach(function (b) { b.onclick = function () { state.grade = b.getAttribute("data-g"); renderGrades(); }; });
     }
     renderAv(); renderGrades();
-    nickInput.addEventListener("input", function () {
-      var raw = nickInput.value;
-      var help = U.$("#nickHelp", root);
-      if (looksLikeRealName(raw)) { help.textContent = "That looks like it might be a real name. Explorer nicknames keep you safe, so try a fun one like CosmicOtter42!"; help.style.color = "#9b1c20"; }
-      else if (/[^A-Za-z0-9]/.test(raw)) { help.textContent = "Letters and numbers only. Spaces and symbols will be removed."; help.style.color = "#6b4700"; }
-      else { help.textContent = "Pick a fun explorer nickname. Never use your real full name! Letters and numbers only."; help.style.color = ""; }
-    });
-    U.$("#nickGen", root).onclick = function () { nickInput.value = genNick(); nickInput.dispatchEvent(new Event("input")); };
+    var NICK_TIP = "Pick a fun explorer nickname. Never use your real full name! Letters and numbers only, no spaces.";
+    function showNick(final) {
+      var help = U.$("#nickHelp", root), raw = nickInput.value, v = validateNick(raw);
+      if (!raw.trim() && !final) { help.textContent = NICK_TIP; help.style.color = ""; return v; }
+      if (v.ok) { help.textContent = "Great nickname! " + NICK_TIP; help.style.color = "#0b5a33"; }
+      else { help.style.color = "#9b1c20"; help.textContent = v.msg + " "; var b = document.createElement("button"); b.type = "button"; b.className = "link-btn"; b.textContent = "Use a new idea"; b.onclick = function () { nickInput.value = genNick(); showNick(false); }; help.appendChild(b); }
+      return v;
+    }
+    nickInput.addEventListener("input", function () { showNick(false); });
+    U.$("#nickGen", root).onclick = function () { nickInput.value = genNick(); showNick(false); };
     U.$("#saveProfile", root).onclick = function () {
-      var raw = nickInput.value;
-      var nick = cleanNick(raw);
-      if (nick.length < 3) { UI.toast("Nicknames need at least 3 letters or numbers."); nickInput.focus(); return; }
-      if (looksLikeRealName(raw)) { UI.toast("Let's use a fun nickname instead of a real name."); nickInput.focus(); return; }
+      var v = showNick(true);
+      if (!v.ok) { UI.toast("Let's pick a safe nickname."); nickInput.focus(); return; }
+      var nick = v.nick;
       var isNew = !S.hasProfile();
       S.setProfile({ nick: nick, avatar: state.avatar, grade: String(state.grade) });
       if (isNew) { S.addXP(10, "Welcome aboard"); }
