@@ -117,6 +117,35 @@
   }
 
   /* ---------- Chat adapter (ask-chat-knowledge.json shape, tolerant of older shapes) ---------- */
+  /* Guards: UNION of built-in and curriculum. Patterns are only ever added, never removed or narrowed.
+     The curriculum supplies wording (redirect text, parent note) and the check order; trusted_adult always runs first.
+     The old built-in id "health" is treated as "medical". */
+  var GUARD_ALIAS = { health: "medical" };
+  function mergeGuards(base, sg) {
+    var byId = {}, ids = [];
+    function add(g, fromCurriculum) {
+      var id = GUARD_ALIAS[g.id] || g.id;
+      var cur = byId[id];
+      if (!cur) { cur = byId[id] = { id: id, label: g.label || id, patterns: [], redirect: g.redirect || {}, parentNote: g.parentNote || "" }; ids.push(id); }
+      var seen = {};
+      cur.patterns.forEach(function (p) { seen[p.type + "|" + p.value] = 1; });
+      (g.patterns || []).forEach(function (p) {
+        if (p && p.value && !seen[p.type + "|" + p.value]) { seen[p.type + "|" + p.value] = 1; cur.patterns.push({ type: p.type === "regex" ? "regex" : "phrase", value: String(p.value) }); }
+      });
+      if (fromCurriculum) {
+        if (g.redirect && g.redirect.message) cur.redirect = g.redirect;
+        if (g.parentNote) cur.parentNote = g.parentNote;
+        if (g.label) cur.label = g.label;
+      }
+    }
+    ((base && base.guards) || []).forEach(function (g) { add(g, false); });
+    sg.guards.forEach(function (g) { add(g, true); });
+    var want = ((sg.matching && sg.matching.checkOrder) || []).map(function (i) { return GUARD_ALIAS[i] || i; });
+    var order = [];
+    ["trusted_adult"].concat(want, ((base && base.order) || []).map(function (i) { return GUARD_ALIAS[i] || i; }), ids).forEach(function (i) { if (byId[i] && order.indexOf(i) < 0) order.push(i); });
+    return { order: order, guards: ids.map(function (i) { return byId[i]; }), source: "merged" };
+  }
+
   function adaptChat(c) {
     if (!c || typeof c !== "object") return;
     var ppm = c.promptPowerMeter || c.rubric;
@@ -132,7 +161,7 @@
     }
     var sg = c.safetyGuards;
     if (sg && Array.isArray(sg.guards) && sg.guards.length) {
-      D.chatGuards = { order: (sg.matching && sg.matching.checkOrder) || sg.guards.map(function (g) { return g.id; }), guards: sg.guards, source: "curriculum" };
+      D.chatGuards = mergeGuards(D.chatGuards, sg);
     }
     if (Array.isArray(c.qaEntries) && c.qaEntries.length) {
       D.chatQA = c.qaEntries.filter(function (q) { return q && Array.isArray(q.keywords) && q.answer; });
@@ -274,6 +303,24 @@
     return fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(path + " (" + r.status + ")"); return r.json(); });
   }
 
+  /* The app-side supplement is merged last, as a union, so it is present no matter which curriculum files loaded. */
+  function addSupplement() {
+    var sup = D.guardSupplement;
+    if (!sup || !Array.isArray(sup.guards)) return;
+    var merged = mergeGuards(D.chatGuards, { guards: sup.guards, matching: { checkOrder: [] } });
+    /* keep the existing wording: supplement adds patterns only */
+    (D.chatGuards.guards || []).forEach(function (g) {
+      var m = merged.guards.filter(function (x) { return x.id === g.id; })[0];
+      if (m && g.redirect && g.redirect.message) m.redirect = g.redirect;
+    });
+    merged.order = (D.chatGuards.order || []).slice();
+    merged.guards.forEach(function (g) { if (merged.order.indexOf(g.id) < 0) merged.order.push(g.id); });
+    merged.order = ["trusted_adult"].concat(merged.order.filter(function (i) { return i !== "trusted_adult"; })).filter(function (i) { return merged.guards.some(function (g) { return g.id === i; }); });
+    merged.source = (D.chatGuards.source || "built-in") + "+supplement";
+    D.chatGuards = merged;
+    status.supplementPatterns = sup.guards.reduce(function (n, g) { return n + g.patterns.length; }, 0);
+  }
+
   Spark.curriculum = {
     status: status,
     adaptMission: adaptMission,
@@ -282,7 +329,7 @@
     adaptWorkshop: adaptWorkshop,
     applyFile: applyFile,
     load: function () {
-      if (location.protocol === "file:") { status.errors.push("Opened as a file, so curriculum JSON was skipped. Built-in content is active."); return Promise.resolve(status); }
+      if (location.protocol === "file:") { status.errors.push("Opened as a file, so curriculum JSON was skipped. Built-in content is active."); addSupplement(); return Promise.resolve(status); }
       return fetchJSON("data/curriculum-manifest.json").then(function (man) {
         var files = (man && man.files) || [];
         return Promise.all(files.map(function (f) {
@@ -293,9 +340,10 @@
           res.filter(Boolean).sort(function (a, b) { return (b.f.indexOf("stage1") >= 0) - (a.f.indexOf("stage1") >= 0); }).forEach(function (r) {
             try { applyFile(r.f, r.j); status.files.push(r.f); } catch (e) { status.errors.push(r.f + ": " + e.message); }
           });
+          addSupplement();
           return status;
         });
-      }, function () { status.errors.push("No curriculum manifest found. Built-in content is active."); return status; });
+      }, function () { status.errors.push("No curriculum manifest found. Built-in content is active."); addSupplement(); return status; });
     }
   };
 })();

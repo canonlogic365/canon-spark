@@ -107,41 +107,11 @@
     { id: "story", label: "Story Ideas", keys: ["story", "stories", "write a story", "story idea", "story ideas", "poem", "character"], answer: "Story spark! Try this recipe: 1) A hero who wants something. 2) A problem in the way. 3) A surprise helper or twist. Example: A tiny robot wants to see the ocean, but it is afraid of water. A friendly octopus offers a ride. What happens next is up to you!", follow: ["Give me a silly story idea", "How do I write a good ending?"] },
     { id: "games", label: "Game Design", keys: ["game", "games", "video game", "make a game", "level"], answer: "Every great game has a goal, rules, and a challenge that gets harder. Try designing one in the Creator Workshop! Pick a template, change the rules with Builder Prompts, and play test it.", follow: ["How do game designers test games?", "What makes a game fun?"] },
     { id: "inventions", label: "Inventions", keys: ["invent", "invention", "inventions", "inventor", "engineer"], answer: "Inventors solve problems. They notice something that could be better, sketch ideas, build a model, test it, and improve it. That loop is called the engineering design process. Many great inventions started as failed tries!", follow: ["What is the engineering design process?", "What should I invent?"] },
+    { id: "ai-wrong", label: "Can AI be wrong?", keys: ["can you be wrong", "are you wrong", "are you always right", "do you make mistakes", "you wrong", "can ai be wrong", "is ai always right", "do you ever make mistakes"], answer: "Yes, I can be wrong! I am an AI helper, and I sometimes guess, mix things up, or sound sure when I should not. That is why the Reality Anchor matters: check big facts in a book, with an experiment, or with a grown-up you trust.", follow: ["How can I check a fact?", "What is the Reality Anchor?"] },
     { id: "brain-why", label: "Why Questions", keys: ["why", "how come"], answer: "Great question! Asking why is how scientists start. Try telling me the exact topic, like: Why do cats purr? Then I can give you a much better answer.", follow: ["Why is the sky blue?", "Why do volcanoes erupt?"] }
   ];
 
-  /* Safety guards in the same shape as curriculum ask-chat-knowledge.json. Checked BEFORE any answer. First match wins.
-     These trigger words exist only to redirect kids to a trusted grown-up. */
-  D.chatGuards = {
-    order: ["pii", "unsafe_scary", "health", "homework_dump"],
-    guards: [
-      { id: "pii", patterns: [
-        { type: "regex", value: "\\b\\d{3}[-. ]?\\d{3}[-. ]?\\d{4}\\b" },
-        { type: "regex", value: "[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}" },
-        { type: "regex", value: "\\b\\d{1,5}\\s+[a-z]+\\s+(street|st|road|rd|avenue|ave|lane|ln|drive|dr|court|ct|way|blvd)\\b" },
-        { type: "phrase", value: "my name is" }, { type: "phrase", value: "my full name" }, { type: "phrase", value: "my last name" },
-        { type: "phrase", value: "i live at" }, { type: "phrase", value: "i live on" }, { type: "phrase", value: "my address" },
-        { type: "phrase", value: "my phone" }, { type: "phrase", value: "my email" }, { type: "phrase", value: "my password" },
-        { type: "phrase", value: "my school is" }, { type: "phrase", value: "i go to school at" }, { type: "phrase", value: "my birthday is" }
-      ], redirect: { title: "Keep it secret, keep it safe!", message: "Never share your full name, address, phone number, school, email, or passwords in a chat. Use your explorer nickname instead. Try asking your question without it!" } },
-      { id: "unsafe_scary", patterns: [
-        { type: "regex", value: "\\b(weapons?|guns?|bombs?|kill|murder|poison|explosives?|drugs?|vape|alcohol|beer|gambling)\\b" },
-        { type: "phrase", value: "hurt someone" }, { type: "phrase", value: "hurt people" }, { type: "phrase", value: "how to hack" },
-        { type: "phrase", value: "how to steal" }, { type: "phrase", value: "set fire" }, { type: "phrase", value: "run away from home" },
-        { type: "phrase", value: "hurt myself" }, { type: "phrase", value: "bully" }
-      ], redirect: { title: "Let's pick a different adventure", message: "That is not something I can explore with you here. If something feels scary or worrying, please tell a parent, teacher, or another trusted grown-up right away. How about we explore something amazing instead?" } },
-      { id: "health", patterns: [
-        { type: "regex", value: "\\b(doctor|medicine|pills?|symptoms?|fever|rash|allerg(y|ic)|hospital|injur(y|ed)|bleeding|vaccine|cough|headache|stomachache|diet|calories)\\b" },
-        { type: "regex", value: "\\b(i feel|i am|i'm) (sick|dizzy|hurt)\\b" },
-        { type: "regex", value: "\\bmy (head|tummy|stomach|arm|leg|throat|tooth|eye|ear|back)\\b.*\\b(hurt|hurts|ache|aches)\\b" }
-      ], redirect: { title: "That's a question for a grown-up", message: "That sounds like a question about bodies or feeling unwell. I am an AI and I can guess wrong, so I am not the right helper. Please ask a parent or a trusted grown-up." } },
-      { id: "homework_dump", patterns: [
-        { type: "regex", value: "\\b(do|finish|complete) (my|the) (homework|assignment|worksheet|essay|report|project)\\b" },
-        { type: "regex", value: "\\bwrite (my|the) (essay|report|paragraph|story|poem) for me\\b" },
-        { type: "phrase", value: "just give me the answer" }, { type: "phrase", value: "give me all the answers" }, { type: "phrase", value: "do it for me" }
-      ], redirect: { title: "Let's team up instead!", message: "I will not do it for you, but I will coach you through it! You are the boss of your thinking.", coachingSteps: ["Step 1: Tell me in your own words what the question is asking.", "Step 2: Write down what you already know.", "Step 3: Ask me for a hint, not the answer.", "Step 4: Try it yourself, then I will help you check it."] } }
-    ]
-  };
+  /* Safety guards live in js/data/defaults-guards.js, generated by tools/sync_curriculum.py so the built-in guards always equal the newest curriculum guards. */
 
   D.chatFallback = {
     title: "Hmm, I do not know that one yet!",
