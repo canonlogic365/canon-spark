@@ -8,7 +8,7 @@
     { id: "gym", name: "AI Gym", icon: "\uD83C\uDFCB\uFE0F", color: "#fff3cf", blurb: "Train 5 AI muscles: prompts, truth checks, loops, steps, and teamwork." },
     { id: "labs", name: "Science Labs", icon: "\uD83E\uDDEA", color: "#c9f5ea", blurb: "Ask sharp questions, run live sims, and bust myths." },
     { id: "learn", name: "Home Learning", icon: "\uD83D\uDCDA", color: "#ffe3ec", blurb: "Jump to Math Studio, Science Studio, and the Learning Library." },
-    { id: "workshop", name: "Creator Workshop", icon: "\uD83C\uDFAE", color: "#e4dcff", blurb: "Build and mod real mini-games, then export them." },
+    { id: "workshop", name: "Creator Workshop", icon: "\uD83C\uDFAE", color: "#e4dcff", blurb: "Mod real mini-games, or code your own ideas in Open Build." },
     { id: "chat", name: "Ask Chat", icon: "\uD83D\uDCAC", color: "#d6f1f5", blurb: "Ask big questions and power up your prompts." }
   ];
 

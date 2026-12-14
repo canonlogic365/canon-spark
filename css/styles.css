@@ -290,3 +290,30 @@ label:has(> input[type=checkbox]), label.check { display: flex; align-items: cen
 .btn.sm, .link-btn, .pin-pad button, .follow button, .msg .follow button { min-height: 44px; }
 .msg.bot.calm { background: #eaf6ff; border-color: #8cc6ea; }
 .msg.bot.calm .btn { margin-top: 10px; }
+
+/* ---- Creator Workshop: Open Build ---- */
+.mode-tabs { margin: 8px 0 4px; }
+.ob-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ob-editor { width: 100%; min-height: 380px; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92rem; line-height: 1.45; tab-size: 2; background: #fffdf5; color: var(--ink); border: 3px solid var(--gold); border-radius: 14px; padding: 12px; }
+.ob-editor:focus { outline: 3px solid var(--indigo-2); outline-offset: 2px; }
+.ob-stage { background: repeating-linear-gradient(45deg, #f4f6ff, #f4f6ff 10px, #e9ecff 10px, #e9ecff 20px); border-radius: 14px; padding: 8px; }
+.ob-frame { display: block; width: 100%; height: 380px; border: 0; border-radius: 10px; background: #fff; }
+.ob-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ob-piece { border: 2px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.ob-piece-top { display: flex; align-items: center; gap: 8px; }
+.ob-ico { font-size: 1.6rem; }
+.ob-note { padding: 8px 10px; border-radius: 12px; min-height: 0; }
+.ob-note:empty { display: none; }
+.ob-note.ok { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.ob-note.warn { background: #fff3cf; color: #5a3d00; }
+.ob-card { max-width: 100%; }
+.ob-card .btn { display: flex; margin-top: 10px; }
+.ob-hint { margin: 8px 0 0; color: var(--muted); }
+.ob-mission { margin-top: 10px; background: #fff8e1; border: 2px dashed var(--gold-2); border-radius: 14px; padding: 12px; }
+.ob-truth { background: #fff; border-radius: 12px; padding: 10px; }
+.ob-peek { background: var(--navy); color: #fff; border-radius: 12px; padding: 10px 12px; overflow: auto; max-height: 260px; font-size: .82rem; white-space: pre; }
+@media (max-width: 860px) {
+  .ob-wrap { grid-template-columns: 1fr; }
+  .ob-editor { min-height: 300px; }
+  .ob-frame { height: 320px; }
+}
