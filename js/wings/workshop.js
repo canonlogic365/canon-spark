@@ -83,7 +83,7 @@
   }
   function piiCheck(text) { return Spark.safety ? Spark.safety.screen(text).blocked : false; }
 
-  var ws = { build: null, game: null, unbindPad: null, timer: 0 };
+  var ws = { build: null, game: null, unbindPad: null, timer: 0, mode: "modder" };
 
   function startGame(view) {
     if (ws.game) { ws.game.destroy(); ws.game = null; }
@@ -117,7 +117,17 @@
     ws.timer = setTimeout(function () { startGame(view); }, immediate ? 0 : 220);
   }
 
+  /* Two modes: Game Modder (presets, sliders, exports) and Open Build (kids type their own code, see openbuild.js). */
+  function modeTabs(mode) {
+    return '<div class="row mode-tabs" role="group" aria-label="Workshop mode">' +
+      '<button class="chip" data-mode="modder" aria-pressed="' + (mode === "modder") + '">\uD83D\uDD79\uFE0F Game Modder</button>' +
+      '<button class="chip" data-mode="open" aria-pressed="' + (mode === "open") + '">\uD83E\uDDF0 Open Build</button></div>';
+  }
+  function bindModeTabs(view) {
+    U.$$("[data-mode]", view).forEach(function (x) { x.onclick = function () { var m = x.getAttribute("data-mode"); if (m === ws.mode) return; ws.mode = m; UI.show("workshop"); }; });
+  }
   function render(view) {
+    if (ws.mode === "open" && Spark.openBuild) { var done = Spark.openBuild.render(view, modeTabs("open")); bindModeTabs(view); return done; }
     if (!ws.build) ws.build = newBuild(D.workshopGames[0].id, "easy");
     var b = ws.build, g = gameDef(b.game);
     /* Letting go of a slider hands the keyboard back to the game, so arrow keys do not nudge the slider. */
@@ -125,7 +135,7 @@
     view.onkeyup = function (e) { if (e.target && e.target.type === "range") e.target.blur(); };
     view.addEventListener("change", function (e) { if (e.target && e.target.type === "range") e.target.blur(); });
     view.innerHTML = UI.peekBanner() +
-      '<div style="margin:10px 0 14px"><h1>\uD83C\uDFAE Creator Workshop</h1><p class="muted">Pick a game, steer it with Builder Prompts, and play your creation live. Then export it to keep building with a grown-up.</p></div>' +
+      '<div style="margin:10px 0 14px"><h1>\uD83C\uDFAE Creator Workshop</h1>' + modeTabs("modder") + '<p class="muted">Pick a game, steer it with Builder Prompts, and play your creation live. Then save it and keep building.</p></div>' +
       '<div class="template-pick">' + D.workshopGames.map(function (x) {
         return '<button class="template-btn" data-tpl="' + x.id + '" aria-pressed="' + (x.id === b.game) + '"><b>' + ({ space_arena: "\uD83D\uDE80", maze_runner: "\uD83C\uDF00", boss_quiz: "\uD83D\uDC7E" }[x.id] || "\uD83C\uDFAE") + ' ' + U.esc(x.title) + '</b><br><span class="small muted">' + U.esc(x.tagline || "") + '</span></button>';
       }).join("") + '</div>' +
@@ -134,16 +144,16 @@
       '<div class="dpad" id="dpad"><button class="up" data-dir="up" aria-label="Up">\u25B2</button><button class="left" data-dir="left" aria-label="Left">\u25C0</button><button class="right" data-dir="right" aria-label="Right">\u25B6</button><button class="down" data-dir="down" aria-label="Down">\u25BC</button></div>' +
       '<div class="row" style="margin-top:8px"><span id="gameStatus" class="small" style="flex:1"></span><button class="btn sm gold" id="restart">\u21BB Restart</button></div></div>' +
       '<div class="card"><b>How it plays:</b> ' + U.esc(g.howItPlays || "") + '<br><span class="small muted">Win: ' + U.esc(g.winCondition || "") + ' | ' + U.esc(g.loseCondition || "") + '</span></div>' +
-      '<div class="card stack"><h3>\uD83E\uDDE0 Your Builder Prompt</h3><div class="prompt-preview" id="bpText"></div><p class="small muted">This is the prompt a grown-up and you can paste into a coding helper to rebuild or extend your game.</p></div>' +
+      '<div class="card stack"><h3>\uD83E\uDDE0 Your Builder Prompt</h3><div class="prompt-preview" id="bpText"></div><p class="small muted">This prompt describes your game. It changes as you steer. A grown-up can find co-building tools in the Parent Deck.</p></div>' +
       '<div class="card"><h3>\u2705 Test checklist</h3>' + (g.testChecklist || []).map(function (t, i) { return '<label class="row small" style="margin-bottom:6px"><input type="checkbox" id="tc' + i + '"> ' + U.esc(t) + '</label>'; }).join("") + '</div>' +
       '</div><div class="stack" id="panel"></div></div>' +
-      '<section class="card stack" style="margin-top:16px"><h3>\uD83D\uDCBE Save and export</h3><div class="row">' +
+      '<section class="card stack" style="margin-top:16px"><h3>\uD83D\uDCBE Save your build</h3><div class="row">' +
       '<input class="input" id="bTitle" maxlength="40" style="flex:1;min-width:200px" value="' + U.esc(b.title) + '" aria-label="Game title">' +
       '<button class="btn teal" id="saveB">Save build</button><button class="btn ghost" id="newB">New build</button></div>' +
-      '<div class="row"><button class="btn" id="expJson">\u2B07 JSON blueprint</button><button class="btn" id="expHtml">\u2B07 Playable HTML</button><button class="btn" id="expMd">\u2B07 Co-Builder card</button><button class="btn gold" id="expPrompt">\uD83D\uDCCB Copy Codex / Claude Code prompt</button></div>' +
-      '<p class="small muted">Exports are files saved on this device. Nothing is sent anywhere. Only your explorer nickname is included.</p>' +
+      '<p class="small muted">Builds save on this device only. Nothing is sent anywhere.</p>' +
       '<h4>My saved builds</h4><ul class="builds-list" id="builds" style="list-style:none;padding:0;margin:0"></ul></section>';
 
+    bindModeTabs(view);
     U.$$("[data-tpl]", view).forEach(function (x) { x.onclick = function () { ws.build = newBuild(x.getAttribute("data-tpl"), "easy"); render(view); }; });
     drawPanel(view);
     ws.unbindPad && ws.unbindPad();
@@ -159,22 +169,28 @@
       S.saveBuild(copy); UI.toast("Build saved on this device!"); drawBuilds(view); UI.renderProfile();
     };
     U.$("#newB", view).onclick = function () { ws.build = newBuild(ws.build.game, "easy"); render(view); };
-    U.$("#expJson", view).onclick = function () { U.download(fileBase() + "-blueprint.json", JSON.stringify(blueprint(ws.build), null, 2), "application/json"); exported(); };
-    U.$("#expHtml", view).onclick = function () { U.download(fileBase() + ".html", standaloneHTML(ws.build), "text/html"); exported(); };
-    U.$("#expMd", view).onclick = function () { U.download(fileBase() + "-card.md", markdownCard(ws.build), "text/markdown"); exported(); };
-    U.$("#expPrompt", view).onclick = function () {
-      var txt = codexPrompt(ws.build);
-      U.copyText(txt).then(function (ok) {
-        if (ok) { UI.toast("Starter prompt copied! Paste it into Codex or Claude Code with a grown-up."); exported(); }
-        else { UI.openModal('<h2 id="modalTitle">Copy this prompt</h2><textarea class="input code-box" rows="14" readonly>' + U.esc(txt) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" id="mClose">Done</button></div>'); U.$("#mClose").onclick = UI.closeModal; exported(); }
-      });
-    };
     drawBuilds(view);
     changed(view, true);
     return function () { if (ws.game) ws.game.destroy(); ws.game = null; ws.unbindPad && ws.unbindPad(); clearTimeout(ws.timer); };
   }
-  function fileBase() { return "canon-spark-" + ws.build.game.replace(/_/g, "-") + "-" + (ws.build.title || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30); }
+  /* Exports are NOT on the kid side (spec G6). They are reached only from the PIN-gated Parent Deck through Spark.wings.workshop.exportBuild. */
+  function fileBase(b) { return "canon-spark-" + String(b.game || "game").replace(/_/g, "-") + "-" + (b.title || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30); }
   function exported() { S.award("exporter"); S.once("export:first", 15, "First Co-Builder export"); UI.renderProfile(); }
+  /* kind: "json" | "html" | "md" | "prompt". Returns a Promise of a short message for the parent. */
+  function exportBuild(b, kind) {
+    b = JSON.parse(JSON.stringify(b));
+    if (kind === "json") { U.download(fileBase(b) + "-blueprint.json", JSON.stringify(blueprint(b), null, 2), "application/json"); exported(); return Promise.resolve("JSON blueprint saved to this device."); }
+    if (kind === "html") { U.download(fileBase(b) + ".html", standaloneHTML(b), "text/html"); exported(); return Promise.resolve("Playable HTML saved to this device."); }
+    if (kind === "md") { U.download(fileBase(b) + "-card.md", markdownCard(b), "text/markdown"); exported(); return Promise.resolve("Co-Builder card saved to this device."); }
+    var txt = codexPrompt(b);
+    return U.copyText(txt).then(function (ok) {
+      exported();
+      if (ok) return "Starter prompt copied. Paste it into Codex or Claude Code.";
+      UI.openModal('<h2 id="modalTitle">Copy this prompt</h2><textarea class="input code-box" rows="14" readonly>' + U.esc(txt) + '</textarea><div class="row" style="margin-top:10px"><button class="btn" id="mClose">Done</button></div>');
+      U.$("#mClose").onclick = function () { UI.closeModal(); if (Spark.parent && Spark.parent.openDeck) Spark.parent.openDeck(); };
+      return "";
+    });
+  }
 
   function drawPanel(view) {
     var b = ws.build, g = gameDef(b.game), panel = U.$("#panel", view);
@@ -320,7 +336,7 @@
       "canvas{width:100%;display:block;border-radius:12px;touch-action:none}.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:6px;justify-content:center;margin-top:10px;user-select:none;-webkit-user-select:none}" +
       ".dpad button{border:0;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-size:22px;touch-action:none}.dpad button.held{background:#ffc83d;color:#222}.up{grid-column:2;grid-row:1}.left{grid-column:1;grid-row:2}.right{grid-column:3;grid-row:2}.down{grid-column:2;grid-row:3}" +
       ".row{display:flex;gap:8px;align-items:center;margin-top:8px}.row span{flex:1;font-size:14px}button.r{border:0;border-radius:12px;background:#ffc83d;color:#222;font-weight:800;padding:10px 16px;min-height:44px;cursor:pointer}";
-    return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + title + "</title>\n<style>" + css + "</style>\n</head>\n<body>\n" +
+    return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + title + "</title>\n<style>" + css + "</style>\n</head>\n<body>\n" +
       "<h1>" + title + "</h1>\n<p>Made by explorer " + U.esc(bp.explorerNickname) + " in Canon Spark Creator Workshop. Arrow keys, WASD, or the pad.</p>\n" +
       "<div class=\"stage\"><div id=\"host\"></div>" + (b.game === "boss_quiz" ? "" : "<div class=\"dpad\" id=\"pad\"><button class=\"up\" data-dir=\"up\" aria-label=\"Up\">&#9650;</button><button class=\"left\" data-dir=\"left\" aria-label=\"Left\">&#9664;</button><button class=\"right\" data-dir=\"right\" aria-label=\"Right\">&#9654;</button><button class=\"down\" data-dir=\"down\" aria-label=\"Down\">&#9660;</button></div>") +
       "<div class=\"row\"><span id=\"status\"></span><button class=\"r\" id=\"restart\">Restart</button></div></div>\n" +
@@ -334,5 +350,5 @@
       "document.getElementById('restart').onclick=function(){game.restart();};})();\n<\/script>\n</body>\n</html>\n";
   }
 
-  Spark.wings.workshop = { render: render, blueprint: blueprint, codexPrompt: codexPrompt, standaloneHTML: standaloneHTML, markdownCard: markdownCard, newBuild: newBuild, _ws: ws };
+  Spark.wings.workshop = { render: render, blueprint: blueprint, codexPrompt: codexPrompt, standaloneHTML: standaloneHTML, markdownCard: markdownCard, newBuild: newBuild, exportBuild: exportBuild, _ws: ws };
 })();

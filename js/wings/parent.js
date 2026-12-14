@@ -129,6 +129,23 @@
     return (g && g.parentNote) || "Your explorer may have shared something that needs a trusted grown-up. Please check in kindly.";
   }
 
+  /* Game Modder exports live here, behind the PIN, and nowhere on the kid side (spec G6). */
+  function exportHTML() {
+    var builds = S.state.builds || [];
+    var warn = '<p class="small muted">Explorers cannot export. A grown-up picks a saved Game Modder build here. Exported files are saved on this device. Nothing is sent anywhere. A playable HTML file runs outside Canon Spark in any browser, with a strict policy that blocks internet use. Only the explorer nickname is included.</p>';
+    if (!builds.length) return warn + '<p class="small">No saved Game Modder builds yet. Explorers save builds in Creator Workshop.</p>';
+    return warn + '<div class="field"><label for="exBuild">Saved build</label><select class="input" id="exBuild">' + builds.map(function (b, i) { return '<option value="' + i + '">' + U.esc(b.title || "My game") + ' (' + U.esc(String(b.game || "game").replace(/_/g, " ")) + ')</option>'; }).join("") + '</select></div>' +
+      '<div class="row"><button class="btn sm" data-ex="json">Download JSON blueprint</button><button class="btn sm" data-ex="html">Download playable HTML</button><button class="btn sm" data-ex="md">Download Co-Builder card</button><button class="btn sm gold" data-ex="prompt">Copy Codex / Claude Code prompt</button></div><span class="small" id="exMsg" role="status"></span>';
+  }
+  function bindExport(m) {
+    U.$$("[data-ex]", m).forEach(function (btn) {
+      btn.onclick = function () {
+        var b = (S.state.builds || [])[+U.$("#exBuild", m).value];
+        if (!b) { U.$("#exMsg", m).textContent = "Pick a saved build first."; return; }
+        Spark.wings.workshop.exportBuild(b, btn.getAttribute("data-ex")).then(function (msg) { var el = U.$("#exMsg", m); if (el && msg) el.textContent = msg; });
+      };
+    });
+  }
   function openDeck() {
     var st = S.state, set = S.settings, s = S.stats(), mm = mastery(), ri = S.rankInfo(), cs = Spark.curriculum.status;
     var ev = st.safetyEvents || {};
@@ -157,6 +174,9 @@
       '<div class="field" style="margin-top:8px"><label for="codeIn">Restore from a code</label><textarea class="input code-box" id="codeIn" rows="3" placeholder="Paste a SPARK1 code"></textarea></div>' +
       '<button class="btn sm" id="restore">Restore progress</button> <span class="small" id="codeMsg"></span>' +
 
+      '<h3 style="margin-top:20px">Co-build export (Game Modder builds)</h3>' + exportHTML() +
+      '<h3 style="margin-top:20px">Open Build (code playground)</h3><p class="small muted">Explorers type their own HTML, CSS, and JavaScript in Creator Workshop. There is no AI in it, and nothing leaves this device. Code runs in a locked preview with no internet, no links, no pop-ups, and no access to saved data. There is no share, upload, or download button.</p>' +
+      '<label class="check small"><input type="checkbox" id="obToggle"' + (set.openBuild !== false ? " checked" : "") + '> Let explorers use Open Build</label><span class="small" id="obToggleMsg" role="status"></span>' +
       '<h3 style="margin-top:20px">Change PIN</h3><div class="row"><input class="input" id="newPin" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN" aria-label="New PIN" style="max-width:200px" type="password" autocomplete="off"><input class="input" id="newPin2" inputmode="numeric" maxlength="4" placeholder="Type it again" aria-label="New PIN again" style="max-width:200px" type="password" autocomplete="off"><button class="btn sm" id="savePin">Save PIN</button><span class="small" id="pinMsg2" role="status"></span></div>' +
 
       '<h3 style="margin-top:20px">Reset explorer data</h3><p class="small muted">Erases the explorer, XP, badges, progress, and saved builds on this device. Make a backup first if you want to keep them.</p><button class="btn sm danger" id="resetAll">Reset explorer data</button>' +
@@ -171,6 +191,12 @@
       { wide: true });
 
     U.$("#pdClose", m).onclick = UI.closeModal;
+    bindExport(m);
+    U.$("#obToggle", m).onchange = function (e) {
+      set.openBuild = !!e.target.checked; S.saveSettings();
+      U.$("#obToggleMsg", m).textContent = set.openBuild ? "Open Build is on." : "Open Build is off.";
+      if (UI.current() === "workshop") UI.show("workshop");
+    };
     U.$("#saveUrls", m).onclick = function () {
       var bad = [], hosts = [], needsOk = false, vals = {};
       D.studios.forEach(function (st2) {
