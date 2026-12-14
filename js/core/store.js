@@ -39,6 +39,7 @@
     { id: "all-labs", name: "Science Star", icon: "\uD83C\uDF1F", desc: "Finish all 6 labs." },
     { id: "myth-buster", name: "Myth Buster", icon: "\uD83D\uDCA5", desc: "Get 10 myth or fact cards right." },
     { id: "first-build", name: "Game Maker", icon: "\uD83C\uDFAE", desc: "Save your first game build." },
+    { id: "open-builder", name: "Open Builder", icon: "\uD83E\uDDF0", desc: "Run your first Open Build project." },
     { id: "exporter", name: "Co-Build Ready", icon: "\uD83D\uDCE6", desc: "Export a build to share with a grown-up." },
     { id: "power-prompt", name: "Power Prompter", icon: "\uD83D\uDCAA", desc: "Send a chat question with 80+ Prompt Power." },
     { id: "safe-explorer", name: "Safe Explorer", icon: "\uD83D\uDEE1\uFE0F", desc: "Keep your private info private." },
@@ -72,7 +73,8 @@
       pinSalt: "",
       approvedHosts: [],
       urls: { math: "", science: "", library: "" },
-      live: { enabled: false, endpoint: "", key: "", model: "" }
+      live: { enabled: false, endpoint: "", key: "", model: "" },
+      openBuild: true
     };
   }
 
@@ -84,6 +86,7 @@
   /* Older builds kept a plain PIN. Remove it so a Parent PIN must be created fresh (stored only as a salted hash). */
   delete settings.pin; delete settings.pinChanged;
   if (!Array.isArray(settings.approvedHosts)) settings.approvedHosts = [];
+  settings.openBuild = settings.openBuild !== false;
 
   var listeners = [];
   function save() { U.store.set(KEY, state); listeners.forEach(function (fn) { try { fn(state); } catch (e) { /* keep going */ } }); }
@@ -241,9 +244,10 @@
       save();
       return true;
     },
-    resetAll: function () { state = blank(); save(); },
+    resetAll: function () { if (Spark.openBuild) Spark.openBuild.clearAll(); state = blank(); save(); },
     /* Full wipe used by "Forgot PIN": explorer data AND Parent settings (PIN, links) go back to blank. */
     resetEverything: function () {
+      if (Spark.openBuild) Spark.openBuild.clearAll();
       state = blank(); save();
       var fresh = blankSettings();
       Object.keys(settings).forEach(function (k) { delete settings[k]; });
